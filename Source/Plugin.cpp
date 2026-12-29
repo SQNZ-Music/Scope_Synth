@@ -3,12 +3,14 @@
 using namespace scope;
 using juce::String;
 
+// In welcher Ausbaustufe ein Regler dazukam (Audio Unit braucht das, damit alte Projekte ihre Automation behalten)
+static int version(const String& id) { return id.startsWith("m_") || id == "trim" ? 2 : id.startsWith("stim") ? 3 : id.startsWith("ks") || (id.startsWith("lfo") && (id[3] > '2' || id.endsWith("2") || id.endsWith("sync") || id.endsWith("neu"))) ? 4 : 1; }
 juce::AudioProcessorValueTreeState::ParameterLayout ScopeProcessor::layout() {
     juce::AudioProcessorValueTreeState::ParameterLayout l;
     auto wahl = [](const char* id, const String& n, const juce::StringArray& a, int d) { return std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{id, 1}, n, a, d); };
     auto regler = [](const Regler& r, const String& vor) {
         const String id(r.id);
-        return std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{id, id.startsWith("m_") || id == "trim" ? 2 : id.startsWith("stim") ? 3 : 1}, vor + U(r.name), juce::NormalisableRange<float>(r.bipolar ? -1.f : 0.f, 1.f), r.vorgabe,
+        return std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{id, version(id)}, vor + U(r.name), juce::NormalisableRange<float>(r.bipolar ? -1.f : 0.f, 1.f), r.vorgabe,
             juce::AudioParameterFloatAttributes().withStringFromValueFunction([id](float v, int) { return text(id, v); })
                 // Eingaben sind Prozent des Reglerwegs; Anzeigen mit Einheit lassen sich nicht eindeutig zuruecklesen
                 .withValueFromStringFunction([](const String& t) { return t.replaceCharacter(',', '.').getFloatValue() / 100.f; }));
@@ -18,8 +20,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout ScopeProcessor::layout() {
     for (int e = 0; e < kEngines; ++e) { auto g = std::make_unique<juce::AudioProcessorParameterGroup>("g" + String(e), en[e], " | "); for (auto& r : engineRegler[e]) g->addChild(regler(r, en[e] + " ")); l.add(std::move(g)); }
     l.add(wahl("obja", U("Körper A"), objektNamen(), 0), wahl("objb", U("Körper B"), objektNamen(), 1));
     l.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"frost", 1}, "Material einfrieren", false));
-    for (auto& r : allgemein) { const String id(r.id); l.add(regler(r, id.startsWith("lfo1") ? "LFO 1 " : id.startsWith("lfo2") ? "LFO 2 " : id.startsWith("rad") ? "Modrad " : "")); }
-    for (int i = 1; i < 3; ++i) { const String p = "lfo" + String(i); l.add(wahl((p + "_ziel").toRawUTF8(), "LFO " + String(i) + " Ziel", zielNamen(), i == 1 ? 1 : 7), wahl((p + "_form").toRawUTF8(), "LFO " + String(i) + " Form", formNamen(), 0)); }
+    for (auto& r : allgemein) { const String id(r.id); l.add(regler(r, id.startsWith("lfo") ? "LFO " + id.substring(3, 4) + " " : id.startsWith("rad") ? "Modrad " : "")); }
+    for (int i = 1; i <= kLfo; ++i) { const String p = "lfo" + String(i), n = "LFO " + String(i) + " "; auto w2 = [&](const char* e, const char* na, const juce::StringArray& a, int d) { const String id = p + e; l.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{id, version(id)}, n + na, a, d)); };
+        w2("_ziel", "Ziel", zielNamen(), i == 1 ? 1 : i == 2 ? 7 : 0); w2("_form", "Form", formNamen(), 0); w2("_ziel2", "Ziel 2", zielNamen(), 0); w2("_sync", "Takt", syncNamen(), 0); const String id = p + "_neu"; l.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{id, version(id)}, n + "Neustart", false)); }
     l.add(wahl("rad_ziel", "Modrad Ziel", zielNamen(), 1), wahl("delay_zeit", "Echozeit", delayNamen(), 5));
     l.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"stimmen", 1}, "Stimmen", 1, 16, 8), std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"bend", 1}, "Pitchbend", 0, 24, 2));
     return l;
@@ -32,7 +35,7 @@ ScopeProcessor::ScopeProcessor()
     for (int e = 0; e < kEngines; ++e) for (int i = 0; i < 6; ++i) z.r[e][i] = p(engineRegler[e][i].id);
     z.engine = p("engine"); z.objA = p("obja"); z.objB = p("objb"); z.frost = p("frost"); z.schlag = p("schlag"); z.haerte = p("haerte"); z.rauschen = p("rauschen"); z.strich = p("strich"); z.ext = p("extern"); z.ort = p("ort");
     z.abkling = p("abkling"); z.hell = p("hell"); z.a = p("env_a"); z.d = p("env_d"); z.s = p("env_s"); z.rel = p("env_r"); z.cut = p("cut"); z.reso = p("reso"); z.fh = p("filthuelle");
-    z.lt[0] = p("lfo1_tempo"); z.lt[1] = p("lfo2_tempo"); z.lx[0] = p("lfo1_tiefe"); z.lx[1] = p("lfo2_tiefe"); z.lz[0] = p("lfo1_ziel"); z.lz[1] = p("lfo2_ziel"); z.lf[0] = p("lfo1_form"); z.lf[1] = p("lfo2_form");
+    for (int i = 0; i < kLfo; ++i) { const char* e[] = {"_tempo", "_tiefe", "_tiefe2", "_ziel", "_ziel2", "_form", "_sync", "_neu"}; for (int k = 0; k < 8; ++k) z.lfo[i][k] = p(("lfo" + String(i + 1) + e[k]).toRawUTF8()); }
     z.rz = p("rad_ziel"); z.rt = p("rad_tiefe"); z.gl = p("gleiten"); z.st = p("stimmen"); z.bend = p("bend"); z.drive = p("drive"); z.delay = p("delay"); z.dfb = p("delay_fb"); z.dz = p("delay_zeit"); z.hall = p("hall"); z.hg = p("hall_groesse"); z.laut = p("laut"); { const char* m[] = {"m_charakter", "m_farbe", "m_laenge", "m_bewegung", "m_raum", "trim"}; for (int i = 0; i < 6; ++i) z.makro[i] = p(m[i]); }
     ladePreset(0);
 }
@@ -49,7 +52,7 @@ void ScopeProcessor::lies() {
     for (int e = 0; e < kEngines; ++e) for (int i = 0; i < 6; ++i) w.r[e][i] = f(z.r[e][i]);
     w.engine = n(z.engine); w.objA = n(z.objA); w.objB = n(z.objB); w.frost = f(z.frost) > .5f; w.schlag = f(z.schlag); w.haerte = f(z.haerte); w.rauschen = f(z.rauschen); w.strich = f(z.strich); w.extern_ = f(z.ext); w.ort = f(z.ort);
     w.abkling = f(z.abkling); w.hell = f(z.hell); w.a = f(z.a); w.d = f(z.d); w.s = f(z.s); w.rel = f(z.rel); w.cut = f(z.cut); w.reso = f(z.reso); w.filtHuelle = f(z.fh);
-    for (int i = 0; i < 2; ++i) { w.lfo[i].tempo = f(z.lt[i]); w.lfo[i].tiefe = f(z.lx[i]); w.lfo[i].ziel = n(z.lz[i]); w.lfo[i].form = n(z.lf[i]); }
+    for (int i = 0; i < kLfo; ++i) { auto& x = w.lfo[i]; const auto& q = z.lfo[i]; x.tempo = f(q[0]); x.tiefe = f(q[1]); x.tiefe2 = f(q[2]); x.ziel = n(q[3]); x.ziel2 = n(q[4]); x.form = n(q[5]); x.sync = n(q[6]); x.neu = f(q[7]) > .5f; }
     w.radZiel = n(z.rz); w.radTiefe = f(z.rt); w.gleiten = f(z.gl); w.stimmen = n(z.st); w.bend = f(z.bend); w.drive = f(z.drive); w.delay = f(z.delay); w.delayFb = f(z.dfb); w.delayZeit = n(z.dz); w.hall = f(z.hall); w.hallGroesse = f(z.hg); w.laut = f(z.laut);
     w.charakter = f(z.makro[0]); w.farbe = f(z.makro[1]); w.laenge = f(z.makro[2]); w.bewegung = f(z.makro[3]); w.raum = f(z.makro[4]); w.trim = f(z.makro[5]);
 }
@@ -69,7 +72,7 @@ void ScopeProcessor::processBlock(juce::AudioBuffer<float>& b, juce::MidiBuffer&
     juce::ScopedNoDenormals nd; const int n = b.getNumSamples(); if (n == 0 || b.getNumChannels() < 2) { b.clear(); return; }
     lies();
     if (neuesObjekt.load(std::memory_order_acquire)) { const juce::SpinLock::ScopedTryLockType t(sperre); if (t.isLocked()) { synth.objekt[kObjekte - 1] = wartend; neuesObjekt.store(false); } }
-    if (auto* ph = getPlayHead()) if (auto pos = ph->getPosition()) if (auto t = pos->getBpm()) synth.roh.bpm = *t;
+    if (auto* ph = getPlayHead()) if (auto pos = ph->getPosition()) { if (auto t = pos->getBpm()) synth.roh.bpm = *t; if (pos->getIsPlaying()) if (auto q = pos->getPpqPosition()) synth.lied(*q); }
     tasten.processNextMidiBuffer(mb, 0, n, true);
     // Sidechain sichern, bevor der Ausgang dieselben Kanaele ueberschreibt
     const float* e = nullptr; const int ein = getBusCount(true) > 0 && getBus(true, 0)->isEnabled() ? getMainBusNumInputChannels() : 0;
@@ -94,12 +97,13 @@ void ScopeProcessor::ladePreset(int nr) {
         if (id == "engine") v = float(pr.engine); else if (id == "laut") v = laut; else if (id == "bend") continue; else if (id == "trim") v = pr.trim; else if (w.containsKey(id)) v = w[id].getFloatValue();
         r->setValueNotifyingHost(r->convertTo0to1(v));
     }
-    synth.material.neu(); if (pr.narben > 0) synth.material.altern(pr.narbenKeim, pr.narben);
+    synth.kurvenNeu(); synth.material.neu(); if (pr.narben > 0) synth.material.altern(pr.narbenKeim, pr.narben);
     const juce::ScopedLock l(ergebnisSperre); presetName = U(pr.name);
 }
 std::unique_ptr<juce::XmlElement> ScopeProcessor::alsXml() {
     auto x = apvts.copyState().createXml(); const juce::ScopedLock l(ergebnisSperre); x->setAttribute("preset", presetName); x->setAttribute("presetNr", presetNr); x->setAttribute("breite", double(fensterBreite)); x->setAttribute("profi", profi);
     juce::MemoryBlock m(size_t(kZeilen * kSpalten)); bool was = false; for (int i = 0; i < kZeilen * kSpalten; ++i) { const int v = juce::roundToInt(synth.material.zelle[size_t(i)].load() * 255.f); m[i] = char(v); was |= v > 0; }
+    { String k; for (auto& c : synth.kurve) for (auto& v : c) k << juce::roundToInt(v.load() * 1000) << " "; x->setAttribute("kurven", k.trim()); }
     if (was) x->setAttribute("material", m.toBase64Encoding());
     if (hatEigenes) {   // 16 Bit reichen fuer den Anschlagrest
         juce::MemoryOutputStream o; o.writeInt(eigenes.n); o.writeFloat(eigenes.grund); o.writeFloat(eigenes.da); o.writeFloat(eigenes.db); o.writeFloat(eigenes.restRate); o.writeInt(eigenes.restLen);
@@ -111,8 +115,9 @@ std::unique_ptr<juce::XmlElement> ScopeProcessor::alsXml() {
 }
 void ScopeProcessor::ausXml(const juce::XmlElement& x) {
     if (!x.hasTagName(apvts.state.getType())) return;
-    auto baum = juce::ValueTree::fromXml(x); for (auto* a : {"material", "objekt", "objektName", "preset", "presetNr", "breite", "profi"}) baum.removeProperty(a, nullptr); // gehoert nicht zu den Reglern
+    auto baum = juce::ValueTree::fromXml(x); for (auto* a : {"material", "objekt", "objektName", "preset", "presetNr", "breite", "profi", "kurven"}) baum.removeProperty(a, nullptr); // gehoert nicht zu den Reglern
     apvts.replaceState(baum); { const juce::ScopedLock l(ergebnisSperre); presetName = x.getStringAttribute("preset", "Eigener Klang"); } presetNr = juce::jlimit(0, kPresets - 1, x.getIntAttribute("presetNr")); fensterBreite = juce::jlimit(780.f, 2400.f, float(x.getDoubleAttribute("breite", 1020))); profi = x.getBoolAttribute("profi", false);
+    synth.kurvenNeu(); if (const auto k = juce::StringArray::fromTokens(x.getStringAttribute("kurven"), " ", ""); k.size() == kLfo * kKurve) for (int i = 0; i < k.size(); ++i) synth.kurve[i / kKurve][size_t(i % kKurve)].store(klemm(float(k[i].getIntValue()) / 1000.f, -1.f, 1.f));
     synth.material.neu(); juce::MemoryBlock m; if (m.fromBase64Encoding(x.getStringAttribute("material")) && m.getSize() == size_t(kZeilen * kSpalten)) for (int i = 0; i < kZeilen * kSpalten; ++i) synth.material.zelle[size_t(i)].store(float(juce::uint8(m[i])) / 255.f);
     juce::MemoryBlock o; if (x.hasAttribute("objekt") && o.fromBase64Encoding(x.getStringAttribute("objekt")) && o.getSize() > 28) {
         juce::MemoryInputStream s(o, false); auto neu = std::make_unique<ObjektModell>(); bool gut = true; auto fl = [&] { const float v = s.readFloat(); if (!std::isfinite(v)) gut = false; return v; };
@@ -144,7 +149,7 @@ void ScopeProcessor::ladeSample(const juce::File& f) {
 }
 void ScopeProcessor::handleAsyncUpdate() {
     auto neu = std::make_unique<ObjektModell>(); int art; { const juce::ScopedLock l(ergebnisSperre); art = ergebnisArt; if (art == 1) { eigenes = ergebnis; hatEigenes = true; objektName = ergebnisName; *neu = ergebnis; } }
-    if (art == 1) { uebergib(*neu); setze("obja", float(kObjekte - 1)); if (apvts.getRawParameterValue("engine")->load() < 3.5f) setze("engine", 2); else setze("stim6", 1.f); meldung = objektName + ": " + String(neu->n) + U(" Schwingungen gefunden, Grundton ") + String(juce::roundToInt(neu->grund)) + " Hz"; }
+    if (art == 1) { uebergib(*neu); setze("obja", float(kObjekte - 1)); if (apvts.getRawParameterValue("engine")->load() != 4.f) setze("engine", 2); else setze("stim6", 1.f); meldung = objektName + ": " + String(neu->n) + U(" Schwingungen gefunden, Grundton ") + String(juce::roundToInt(neu->grund)) + " Hz"; }
     else meldung = art == 2 ? U("Diese Datei lässt sich nicht lesen. Bitte WAV, AIFF, FLAC, OGG oder MP3 verwenden.") : U("In dieser Aufnahme schwingt nichts Erkennbares. Kurze Schläge auf Gegenstände eignen sich am besten.");
     rechnet.store(false);
 }

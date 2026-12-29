@@ -1,6 +1,6 @@
 # Scope Synth
 
-Synthesizer-Plugin mit fünf umschaltbaren Klangerzeugungen, die auf Physik beruhen statt auf Oszillatoren und Wavetables. VST3 für Mac und Windows, auf dem Mac zusätzlich Audio Unit, dazu eine eigenständige App.
+Synthesizer-Plugin mit sechs umschaltbaren Klangerzeugungen, die auf Physik beruhen statt auf Oszillatoren und Wavetables. VST3 für Mac und Windows, auf dem Mac zusätzlich Audio Unit, dazu eine eigenständige App.
 
 ![Einfache Ansicht](docs/einfach.png)
 
@@ -8,6 +8,7 @@ Synthesizer-Plugin mit fünf umschaltbaren Klangerzeugungen, die auf Physik beru
 | --- | --- |
 | **Zeitkristall** | Ein Medium pulsiert im Takt. Aus Rauschen wächst ein Ton, dessen Höhe der Takt bestimmt. |
 | **Gedächtnis** | Das Material verformt sich, ermüdet und heilt. Dein Spiel hinterlässt Spuren, die im Projekt bleiben. |
+| **Saite** | Karplus-Strong mit Gegenkraft: Die gezupfte Welle verklingt nicht nur, sie wächst weiter. |
 | **Objekt** | Aus einem Sample wird ein schwingender Körper, den du vergrößern, verbiegen und mit einem zweiten kreuzen kannst. |
 | **Geometrie** | Trommeln in 1 bis 7 Dimensionen, in flachen und gekrümmten Räumen. |
 | **Stimme** | Ein berechneter Mund- und Rachenraum singt Vokale, vom Insekt bis zum Riesen. Auch ein Gong kann damit sprechen. |
@@ -17,6 +18,8 @@ Synthesizer-Plugin mit fünf umschaltbaren Klangerzeugungen, die auf Physik beru
 ![Objekt](docs/objekt.png)
 ![Geometrie](docs/geometrie.png)
 ![Stimme](docs/stimme.png)
+![Saite](docs/saite.png)
+![LFOs](docs/lfo.png)
 
 ## Auf dem Mac bauen
 
@@ -50,7 +53,7 @@ cmake --build build --config Release
 
 ## Bedienen
 
-**Einfach** zeigt 77 Klänge nach Art sortiert und fünf Regler, die in jeder Engine dasselbe bedeuten:
+**Einfach** zeigt 93 Klänge nach Art sortiert und fünf Regler, die in jeder Engine dasselbe bedeuten:
 
 | Regler | links | rechts |
 | --- | --- | --- |
@@ -66,7 +69,7 @@ Diese Regler verschieben den Klang nur, die Profi-Regler bleiben, wo sie sind. *
 - **Sample laden:** Datei auf die Bühne ziehen, egal in welcher Engine. Am besten einzelne Schläge auf Gegenstände.
 - **Audio als Anregung:** Sidechain in der DAW auf den Synth legen, „Audio“ aufdrehen, Note halten.
 - **Talkbox:** Engine Stimme, „Körper“ ganz auf, „Anschlag“ auf null, „Audio“ aufdrehen, Note halten und den Vokal bewegen. Deine Sidechain-Spur spricht dann.
-- **Modulation:** zwei LFOs und das Modulationsrad. „Regler 1“ bis „Regler 6“ sind die großen Regler der aktiven Engine, von links gezählt.
+- **LFOs:** Sechs Stück mit je zwei Zielen und 15 Wellenformen, frei oder im Songtakt. **Rechtsklick auf einen Regler** verbindet ihn mit einem LFO oder dem Modulationsrad, ein weißer Punkt zeigt die Bewegung. In das Kurvenfeld kannst du eine eigene Wellenform zeichnen.
 - **Strich:** Der Ort entscheidet mit, welcher Teilton anspricht. Wie bei einer echten Saite kann statt des Grundtons ein Flageolett kommen.
 - **Doppelklick** auf einen Regler stellt die Vorgabe her.
 - Ein geladener Klang bringt sein eigenes Material mit und ersetzt das aktuelle. Eigenes vorher speichern.

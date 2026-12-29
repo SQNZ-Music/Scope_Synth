@@ -20,12 +20,17 @@ struct Stil : juce::LookAndFeel_V4 {
     void drawButtonText(juce::Graphics&, juce::TextButton&, bool, bool) override;
 };
 
+struct Dreher : juce::Slider { std::function<void()> menue; bool rechts = false;
+    void mouseDown(const juce::MouseEvent& e) override { rechts = e.mods.isPopupMenu(); if (rechts) { if (menue) menue(); } else juce::Slider::mouseDown(e); }
+    void mouseDrag(const juce::MouseEvent& e) override { if (!rechts) juce::Slider::mouseDrag(e); }
+    void mouseUp(const juce::MouseEvent& e) override { if (!rechts) juce::Slider::mouseUp(e); } };
+
 // Drehregler mit Name; beim Bedienen erscheint der Wert an Stelle des Namens
 struct Knopf : juce::Component {
     Knopf(ScopeProcessor&, Stil&, const juce::String& id, bool gross);
     void paint(juce::Graphics&) override; void resized() override;
     void mouseEnter(const juce::MouseEvent&) override; void mouseExit(const juce::MouseEvent&) override;
-    juce::String id, name; bool gross; Stil& stil; juce::Slider s; std::function<void(const juce::String&)> hilfe;
+    juce::String id, name; bool gross; Stil& stil; Dreher s; float mod = -1; void paintOverChildren(juce::Graphics&) override; void setzeMod(float); std::function<void(const juce::String&)> hilfe;
     std::unique_ptr<juce::SliderParameterAttachment> bindung; bool drauf = false;
 };
 struct Auswahl : juce::Component {
@@ -48,11 +53,21 @@ struct Buehne : juce::Component, juce::FileDragAndDropTarget {
     void filesDropped(const juce::StringArray&, int, int) override;
     juce::String hinweis;
 private:
-    void malZeit(juce::Graphics&); void malMaterial(juce::Graphics&); void malObjekt(juce::Graphics&); void malRaum(juce::Graphics&); void malStimme(juce::Graphics&); void griff(juce::Graphics&);
+    void malZeit(juce::Graphics&); void malMaterial(juce::Graphics&); void malObjekt(juce::Graphics&); void malRaum(juce::Graphics&); void malStimme(juce::Graphics&); void malSaite(juce::Graphics&); void griff(juce::Graphics&);
     void wirke(const juce::MouseEvent&); std::pair<const char*, const char*> achsen() const; void zeile(const scope::Bild&);
     float wertVon(const char* id) const;
     ScopeProcessor& p; Stil& stil; int engine = 0; scope::Bild b; juce::Image zeit, karte; int zeitPos = 0; float stille = 1, dreh = 0, uhr = 0; bool zieht = false, malt = false; juce::Point<float> maus{-1, -1}; float glatt[scope::kModen]{};
     std::vector<float> sinTab;
+};
+
+// Ein Feld fuer alle sechs LFOs. In die Kurve kann man zeichnen.
+struct LfoFeld : juce::Component {
+    LfoFeld(ScopeProcessor&, Stil&); ~LfoFeld() override { leeren(); }
+    void paint(juce::Graphics&) override; void mouseDown(const juce::MouseEvent&) override; void mouseDrag(const juce::MouseEvent&) override; void mouseUp(const juce::MouseEvent&) override { zeichnet = false; }
+    void waehle(int); void benenne(int engine); void takt(); void leeren();
+    std::function<void(const juce::String&)> hilfe; int nr = -1;
+    ScopeProcessor& p; Stil& stil; int engine = 0; bool zeichnet = false; int letzter = -1; juce::OwnedArray<Knopf> kn; juce::OwnedArray<Auswahl> au; juce::TextButton neu{"Bei Note"}; std::unique_ptr<juce::ButtonParameterAttachment> neuB;
+    juce::Rectangle<int> tab(int i) const { return {48 + i * 32, 5, 28, 20}; } juce::Rectangle<float> bild() const { return {10, 31, 122, 66}; } void zeichne(const juce::MouseEvent&);
 };
 
 struct ScopeEditor : juce::AudioProcessorEditor, private juce::Timer {
@@ -67,9 +82,9 @@ private:
     struct PresetFeld : juce::Component { explicit PresetFeld(ScopeEditor& x) : e(x) {} void paint(juce::Graphics&) override; void mouseDown(const juce::MouseEvent&) override; void mouseMove(const juce::MouseEvent&) override; void mouseExit(const juce::MouseEvent&) override { unter = {-1, -1}; repaint(); }
         juce::Rectangle<int> artFeld(int) const, klangFeld(int) const; std::vector<int> liste() const; ScopeEditor& e; int art = 0, bekannt = -1; juce::Point<int> unter{-1, -1}; };
     void timerCallback() override { aktualisiere(1.f / 40.f); }
-    void male(juce::Graphics&); void setzeEngine(int); void presetMenue(); void speichern(); void ordne(); void ansicht();
+    void male(juce::Graphics&); void setzeEngine(int); void presetMenue(); void speichern(); void ordne(); void ansicht(); void modMenue(const juce::String&); void modAnzeige();
     ScopeProcessor& p; Stil stil; Flaeche f{*this}; int engine = -1; juce::String hilfeText, letzteMeldung; float meldungRest = 0;
-    juce::OwnedArray<Tab> tabs; juce::OwnedArray<Knopf> gross, klein, makro; PresetFeld presetFeld{*this}; juce::TextButton einfach{"Einfach"}, profi{"Profi"}; juce::OwnedArray<Auswahl> wahl; Buehne buehne;
+    juce::OwnedArray<Tab> tabs; juce::OwnedArray<Knopf> gross, klein, makro; PresetFeld presetFeld{*this}; LfoFeld lfo; juce::TextButton einfach{"Einfach"}, profi{"Profi"}; juce::OwnedArray<Auswahl> wahl; Buehne buehne;
     juce::TextButton zurueck{"<"}, vor{">"}, preset, sichern{"Speichern"}, frost{"Einfrieren"}, altern{"Altern"}, neu{"Neues Material"}, sample{"Sample laden"}; std::unique_ptr<juce::ButtonParameterAttachment> frostB;
     juce::MidiKeyboardComponent tasten; std::unique_ptr<juce::FileChooser> wahlDatei; float pl = 0, pr = 0;
     struct Gruppe { juce::String name; juce::Rectangle<int> r; }; std::vector<Gruppe> gruppen;

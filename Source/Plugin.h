@@ -50,7 +50,7 @@ private:
     void lies();
     void midi(const juce::MidiMessage&);
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
-    struct Zeiger { std::atomic<float>*r[scope::kEngines][6], *engine, *objA, *objB, *frost, *schlag, *haerte, *rauschen, *strich, *ext, *ort, *abkling, *hell, *a, *d, *s, *rel, *cut, *reso, *fh, *lt[2], *lx[2], *lz[2], *lf[2], *rz, *rt, *gl, *st, *bend, *drive, *delay, *dfb, *dz, *hall, *hg, *laut, *makro[6]; } z{};
+    struct Zeiger { std::atomic<float>*r[scope::kEngines][6], *engine, *objA, *objB, *frost, *schlag, *haerte, *rauschen, *strich, *ext, *ort, *abkling, *hell, *a, *d, *s, *rel, *cut, *reso, *fh, *lfo[scope::kLfo][8], *rz, *rt, *gl, *st, *bend, *drive, *delay, *dfb, *dz, *hall, *hg, *laut, *makro[6]; } z{};
     juce::SpinLock sperre; scope::ObjektModell wartend; std::atomic<bool> neuesObjekt{false};
     juce::CriticalSection ergebnisSperre; scope::ObjektModell ergebnis; juce::String ergebnisName, presetName, objektName; int ergebnisArt = 0;
     scope::ObjektModell eigenes; bool hatEigenes = false; // Kopie fuers Speichern

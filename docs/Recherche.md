@@ -1,4 +1,4 @@
-# Recherche: woher die fünf Klangerzeugungen kommen
+# Recherche: woher die sechs Klangerzeugungen kommen
 
 Stand: 29. Dezember 2026
 
@@ -43,6 +43,14 @@ Stand: 29. Dezember 2026
 **Vereinfacht:** Nasenraum, Konsonanten und Rückwirkung auf die Stimmlippen fehlen. Die Vokale sind um 25 % überdeutlich gemacht. „Körper“ ersetzt die Stimmlippen durch einen schwingenden Gegenstand.
 
 **Stand der Technik:** Stimmsynthese ist nicht neu, Dig Vox etwa verbindet Physical Modelling mit Formanten.
+
+## 6. Saite
+
+**Grundlage.** Der Algorithmus von Kevin Karplus und Alex Strong (1983) schickt ein Geräusch im Kreis und mittelt bei jedem Umlauf Nachbarwerte ([Erklärung](https://theory.stanford.edu/~blynn/sound/karplusstrong.html), [Karplus](https://users.soe.ucsc.edu/~karplus/digitar.html)). Mitteln ist Diffusion, deshalb wird der Ton dumpf und verklingt. Der Regler Trommel nutzt die Vorzeichen-Variante für Trommelklänge.
+
+**Eigene Zutat.** Bei jedem Umlauf kommt `x + r x (1 - x²/A²)` dazu. Zusammen mit der Diffusion ist das die Allen-Cahn-Gleichung aus der Materialphysik: Aus Rauschen bilden sich Inseln, die langsam verschmelzen. Der Klang wächst, statt nur zu sterben. Den Gleichanteil misst das Plugin über genau eine Periode, damit die Stimmung erhalten bleibt.
+
+**Stand der Technik:** Karplus-Strong gibt es in vielen Plugins, Reaktions-Diffusion als Wavetable in UMWELT. Beides in einer Saitenschleife haben wir nicht gefunden.
 
 ## Stand der Technik bei Plugins
 
