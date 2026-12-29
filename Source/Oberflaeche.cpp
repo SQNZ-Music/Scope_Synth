@@ -1,0 +1,252 @@
+#include "Oberflaeche.h"
+#include "ScopeDaten.h"
+using namespace scope;
+using juce::Colour; using juce::Graphics; using juce::Justification; using juce::Path; using juce::String;
+
+static constexpr int BR = 1200, HO = 846;
+static const Colour cGrund(0xff17181c), cFlaeche(0xff212329), cRille(0xff363943), cText(0xffeeedea), cLeise(0xffa6a8b2);
+const Farben& farben(int e) {
+    static const Farben f[] = {
+        {Colour(0xff2a2bd4), Colour(0xfff0ecff), Colour(0xff14125c), Colour(0xff9a97ff)},   // Ultramarin
+        {Colour(0xffc6421f), Colour(0xffffeedd), Colour(0xff2a0b05), Colour(0xffff8055)},   // Rost
+        {Colour(0xff0d6a56), Colour(0xffe2f9e6), Colour(0xff053429), Colour(0xff45cfa3)},   // Gruenspan
+        {Colour(0xffebb3d7), Colour(0xff3c0f3b), Colour(0xffc98ab9), Colour(0xfff19ed3)}};  // Rosa mit dunkler Tinte
+    return f[juce::jlimit(0, 3, e)];
+}
+static float mix(float a, float b, float t) { return a + (b - a) * t; }
+
+// ================================================================ Stil
+Stil::Stil() {
+    normal = juce::Typeface::createSystemTypefaceFor(ScopeDaten::InstrumentSans_500Medium_ttf, ScopeDaten::InstrumentSans_500Medium_ttfSize);
+    fett = juce::Typeface::createSystemTypefaceFor(ScopeDaten::InstrumentSans_700Bold_ttf, ScopeDaten::InstrumentSans_700Bold_ttfSize);
+    titel = juce::Typeface::createSystemTypefaceFor(ScopeDaten::Unbounded_600SemiBold_ttf, ScopeDaten::Unbounded_600SemiBold_ttfSize);
+    setColour(juce::PopupMenu::textColourId, cText); setColour(juce::PopupMenu::highlightedTextColourId, cGrund); setColour(juce::PopupMenu::headerTextColourId, cLeise);
+    setColour(juce::ComboBox::textColourId, cText); setColour(juce::Label::textColourId, cText);
+    setColour(juce::AlertWindow::backgroundColourId, cFlaeche); setColour(juce::AlertWindow::textColourId, cText);
+}
+void Stil::drawPopupMenuBackground(Graphics& g, int, int) { g.fillAll(Colour(0xff2a2d35)); }
+void Stil::drawRotarySlider(Graphics& g, int x, int y, int w, int h, float pos, float a0, float a1, juce::Slider& s) {
+    const auto r = juce::Rectangle<int>(x, y, w, h).toFloat().reduced(2); const float d = std::min(r.getWidth(), r.getHeight()), dick = d > 60 ? 5.f : 3.5f; const auto c = r.getCentre(); const float rad = d / 2 - dick / 2;
+    const auto& fa = farben(engine); const bool bi = s.getMinimum() < 0; const float a = a0 + pos * (a1 - a0), n = bi ? (a0 + a1) / 2 : a0;
+    Path bahn; bahn.addCentredArc(c.x, c.y, rad, rad, 0, a0, a1, true); g.setColour(cRille); g.strokePath(bahn, juce::PathStrokeType(dick, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    if (std::abs(a - n) > .02f) { Path v; v.addCentredArc(c.x, c.y, rad, rad, 0, std::min(a, n), std::max(a, n), true); g.setColour(fa.akzent); g.strokePath(v, juce::PathStrokeType(dick, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); }
+    const float in = rad - dick - (d > 60 ? 4 : 2); g.setColour(s.isMouseOverOrDragging() ? Colour(0xff464a56) : Colour(0xff3a3d47)); g.fillEllipse(juce::Rectangle<float>(in * 2, in * 2).withCentre(c));
+    const juce::Point<float> ri(std::sin(a), -std::cos(a)); g.setColour(cText); g.drawLine({c + ri * in * .38f, c + ri * in * .86f}, d > 60 ? 4.f : 2.6f);
+    if (s.hasKeyboardFocus(true)) { g.setColour(cText.withAlpha(.6f)); g.drawEllipse(juce::Rectangle<float>(in * 2 + 3, in * 2 + 3).withCentre(c), 1.2f); }
+}
+void Stil::drawComboBox(Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox& c) {
+    g.setColour(c.isMouseOver(true) ? Colour(0xff464a56) : cRille); g.fillRoundedRectangle(0, 0, float(w), float(h), 5); Path p; const float x = float(w) - 14, y = float(h) / 2; p.startNewSubPath(x - 4, y - 2); p.lineTo(x, y + 2.5f); p.lineTo(x + 4, y - 2); g.setColour(cLeise); g.strokePath(p, juce::PathStrokeType(1.8f));
+}
+void Stil::positionComboBoxText(juce::ComboBox& c, juce::Label& l) { l.setBounds(5, 0, c.getWidth() - 24, c.getHeight()); l.setFont(getComboBoxFont(c)); l.setMinimumHorizontalScale(.8f); }
+void Stil::drawButtonBackground(Graphics& g, juce::Button& b, const Colour&, bool d, bool u) {
+    auto r = b.getLocalBounds().toFloat(); const auto& f = farben(engine); const bool buehne = b.getProperties()["buehne"];
+    Colour c = buehne ? f.tinte.withAlpha(b.getToggleState() ? 1.f : d || u ? .30f : .17f) : (d || u ? Colour(0xff464a56) : cRille); g.setColour(c); g.fillRoundedRectangle(r, 5);
+}
+void Stil::drawButtonText(Graphics& g, juce::TextButton& b, bool, bool) {
+    const auto& f = farben(engine); const bool buehne = b.getProperties()["buehne"]; const auto t = b.getButtonText();
+    g.setColour(buehne ? (b.getToggleState() ? f.buehne : f.tinte) : cText);
+    if (t == "<" || t == ">") { const float s = t == "<" ? -1.f : 1.f; const auto c = b.getLocalBounds().toFloat().getCentre(); Path p; p.startNewSubPath(c.x - 3 * s, c.y - 6); p.lineTo(c.x + 3 * s, c.y); p.lineTo(c.x - 3 * s, c.y + 6); g.strokePath(p, juce::PathStrokeType(2)); return; }
+    g.setFont(text(16)); g.drawFittedText(t, b.getLocalBounds().reduced(10, 0), b.getProperties()["links"] ? Justification::centredLeft : Justification::centred, 1, .8f);
+}
+
+// ================================================================ Knopf, Auswahl
+Knopf::Knopf(ScopeProcessor& p, Stil& st, const String& i, bool gr) : id(i), gross(gr), stil(st) {
+    if (auto* r = finde(id)) name = U(r->name); else if (id == "stimmen") name = "Stimmen"; else if (id == "bend") name = "Pitchbend";
+    s.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag); s.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0); s.setRotaryParameters(3.8f, 8.77f, true); s.setTitle(name); s.setLookAndFeel(&stil); s.setMouseDragSensitivity(gr ? 260 : 200);
+    addAndMakeVisible(s); s.addMouseListener(this, false); auto* par = p.apvts.getParameter(id); jassert(par != nullptr); bindung = std::make_unique<juce::SliderParameterAttachment>(*par, s);
+    s.setDoubleClickReturnValue(true, par->convertFrom0to1(par->getDefaultValue())); s.onValueChange = [this] { repaint(); };
+}
+void Knopf::resized() { auto r = getLocalBounds(); r.removeFromBottom(gross ? 24 : 21); const int d = std::min(r.getWidth(), r.getHeight()); s.setBounds(r.withSizeKeepingCentre(d, d)); }
+void Knopf::paint(Graphics& g) {
+    const bool wert = drauf || s.isMouseButtonDown(); auto r = getLocalBounds().removeFromBottom(gross ? 22 : 19); g.setFont(stil.text(gross ? 17.f : 15.f, wert)); g.setColour(wert ? farben(stil.engine).akzent : gross ? cText : cLeise);
+    const float v = float(s.getValue()); g.drawFittedText(wert ? (id == "stimmen" ? String(int(v)) : id == "bend" ? String(int(v)) + " HT" : text(id, v)) : name, r, Justification::centred, 1, .72f);
+}
+void Knopf::mouseEnter(const juce::MouseEvent&) { drauf = true; if (hilfe) hilfe(finde(id) ? U(finde(id)->hilfe) : U(wahlHilfe(id))); repaint(); }
+void Knopf::mouseExit(const juce::MouseEvent&) { drauf = false; if (hilfe) hilfe({}); repaint(); }
+Auswahl::Auswahl(ScopeProcessor& p, Stil& st, const String& i, const String& n) : id(i), name(n), stil(st) {
+    auto* par = p.apvts.getParameter(id); jassert(par != nullptr); if (auto* ch = dynamic_cast<juce::AudioParameterChoice*>(par)) c.addItemList(ch->choices, 1);
+    c.setLookAndFeel(&stil); c.setTitle(name); addAndMakeVisible(c); c.addMouseListener(this, true); bindung = std::make_unique<juce::ComboBoxParameterAttachment>(*par, c);
+}
+void Auswahl::resized() { auto r = getLocalBounds(); r.removeFromBottom(21); c.setBounds(r.withSizeKeepingCentre(r.getWidth(), 30)); }
+void Auswahl::paint(Graphics& g) { g.setFont(stil.text(15)); g.setColour(id.startsWith("obj") ? farben(2).tinte : cLeise); g.drawFittedText(name, getLocalBounds().removeFromBottom(19), Justification::centred, 1, .8f); }
+void Auswahl::mouseEnter(const juce::MouseEvent&) { if (hilfe) hilfe(U(wahlHilfe(id))); }
+void Auswahl::mouseExit(const juce::MouseEvent&) { if (hilfe) hilfe({}); }
+
+// ================================================================ Buehne
+static constexpr int ZB = 220, ZH = 150;
+Buehne::Buehne(ScopeProcessor& pr, Stil& s) : p(pr), stil(s), zeit(juce::Image::RGB, ZB, ZH, true, juce::SoftwareImageType()), karte(juce::Image::RGB, kSpalten, kZeilen, true, juce::SoftwareImageType()), sinTab(size_t(2 * ZB * 4)) {
+    juce::Graphics g(zeit); g.fillAll(farben(0).buehne);
+}
+void Buehne::resized() {}
+float Buehne::wertVon(const char* id) const { return p.apvts.getRawParameterValue(id)->load(); }
+std::pair<const char*, const char*> Buehne::achsen() const { switch (engine) { case 0: return {"zeit2", "zeit1"}; case 2: return {"obj4", "obj3"}; case 3: return {"geo2", "geo1"}; default: return {nullptr, nullptr}; } }
+
+void Buehne::zeile(const Bild& x) { // eine Zeitzeile: Wellenfeld ueber dem Ort
+    const auto& f = farben(0); juce::Image::BitmapData d(zeit, 0, zeitPos, ZB, 1, juce::Image::BitmapData::writeOnly); const float dichte = 1 + 3 * wertVon("zeit3"); float spitze = .12f; float v[ZB];
+    for (int i = 0; i < ZB; ++i) { float s = 0; const float ph = kPi * (float(i) + .5f) / float(ZB); // sin(k x) rekursiv
+        const float c2 = 2 * std::cos(ph); float a = 0, bb = std::sin(ph); for (int k = 0; k < std::min(x.n, 64); ++k) { s += bb * x.q[k]; const float n = c2 * bb - a; a = bb; bb = n; } v[i] = s; spitze = std::max(spitze, std::abs(s)); }
+    juce::ignoreUnused(dichte); const float sk = 1.f / (.05f + .85f * spitze);
+    for (int i = 0; i < ZB; ++i) { const float t = klemm(v[i] * sk, -1.f, 1.f); auto c = t > 0 ? f.buehne.interpolatedWith(f.tinte, std::pow(t, .8f)) : f.buehne.interpolatedWith(f.tief, std::pow(-t, .7f)); if (x.hub > .5f) c = c.interpolatedWith(Colour(0xffff9ad0), .22f + .3f * std::max(0.f, t)); d.setPixelColour(i, 0, c); }
+    zeitPos = (zeitPos + 1) % ZH;
+}
+void Buehne::takt(int e, float dt) {
+    if (e != engine) { engine = e; stille = 1; std::fill(std::begin(glatt), std::end(glatt), 0.f); }
+    Bild x; bool da = false; while (p.synth.bild.hole(x)) { if (x.engine != engine) continue; b = x; da = true; if (engine == 0) zeile(x); }
+    if (da) stille = 0; else { stille = std::min(1.f, stille + dt); if (engine == 0 && stille > .1f) { Bild leer; leer.n = 0; zeile(leer); } if (stille > .08f) for (auto& q : b.q) q *= .7f; if (stille > .08f) for (auto& q : b.x) q *= .8f; }
+    for (int i = 0; i < kModen; ++i) glatt[i] += (b.x[i] > glatt[i] ? .7f : .16f) * (b.x[i] - glatt[i]);
+    dreh += dt * (.12f + wert::rotation(wertVon("geo3")) * .12f); repaint();
+}
+void Buehne::paint(Graphics& g) {
+    const auto& f = farben(engine); Path k; k.addRoundedRectangle(getLocalBounds().toFloat(), 8); g.reduceClipRegion(k); g.fillAll(f.buehne);
+    switch (engine) { case 0: malZeit(g); break; case 1: malMaterial(g); break; case 2: malObjekt(g); break; default: malRaum(g); }
+    if (engine != 1) griff(g);
+    if (hinweis.isNotEmpty()) { // Erklaerung zum Regler unter der Maus
+        const auto ft = stil.text(16.5f); juce::AttributedString t; t.append(hinweis, ft, f.buehne); juce::TextLayout l; l.createLayout(t, 500); auto r = juce::Rectangle<float>(l.getWidth() + 28, l.getHeight() + 20).withX(12).withBottomY(float(getHeight()) - 12); g.setColour(f.tinte); g.fillRoundedRectangle(r, 6); l.draw(g, r.reduced(14, 10)); }
+    if (zieht || p.rechnet.load()) { g.setColour(farben(2).tief.withAlpha(.92f)); g.fillAll(); g.setColour(farben(2).tinte); g.setFont(stil.gross(24)); g.drawText(p.rechnet.load() ? U("Körper wird berechnet") : U("Loslassen: aus dem Sample wird ein Körper"), getLocalBounds().withTrimmedBottom(20), Justification::centred);
+        if (p.rechnet.load()) { auto r = juce::Rectangle<float>(320, 6).withCentre({float(getWidth()) / 2, float(getHeight()) / 2 + 28}); g.setColour(farben(2).tinte.withAlpha(.25f)); g.fillRoundedRectangle(r, 3); g.setColour(farben(2).tinte); g.fillRoundedRectangle(r.withWidth(r.getWidth() * std::max(.02f, p.fortschritt.load())), 3); } }
+}
+void Buehne::griff(Graphics& g) {
+    const auto a = achsen(); if (!a.first) return; auto n = [&](const char* id) { auto* q = p.apvts.getParameter(id); return q->getValue(); }; const auto& f = farben(engine);
+    const juce::Point<float> c(mix(16, float(getWidth()) - 16, n(a.first)), mix(float(getHeight()) - 16, 16, n(a.second))); const float al = maus.x >= 0 || malt ? 1.f : .55f; g.setColour(f.tinte.withAlpha(al)); g.drawEllipse(juce::Rectangle<float>(18, 18).withCentre(c), 2.2f);
+    if (maus.x >= 0) { g.setColour(f.tinte.withAlpha(.35f)); g.drawHorizontalLine(int(c.y), 0, c.x - 10); g.drawVerticalLine(int(c.x), c.y + 10, float(getHeight())); }
+}
+void Buehne::malZeit(Graphics& g) {
+    g.setImageResamplingQuality(Graphics::mediumResamplingQuality); const float W = float(getWidth()), H = float(getHeight()), z = H / float(ZH); // neueste Zeile unten
+    const int oben = zeitPos; const float h1 = float(ZH - oben) * z;
+    g.drawImage(zeit, 0, 0, int(W), int(std::ceil(h1)), 0, oben, ZB, ZH - oben); if (oben > 0) g.drawImage(zeit, 0, int(h1), int(W), int(std::ceil(float(oben) * z)) + 1, 0, 0, ZB, oben);
+}
+void Buehne::malMaterial(Graphics& g) {
+    const auto& f = farben(1); { juce::Image::BitmapData d(karte, juce::Image::BitmapData::writeOnly); 
+        for (int z = 0; z < kZeilen; ++z) for (int s = 0; s < kSpalten; ++s) { const float v = p.synth.material.lies(z, s); d.setPixelColour(s, kZeilen - 1 - z, f.buehne.interpolatedWith(f.tief, std::pow(v, .75f))); } }
+    g.setImageResamplingQuality(Graphics::highResamplingQuality); const float W = float(getWidth()), H = float(getHeight()); g.drawImage(karte, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
+    if (b.engine == 1 && stille < .9f && b.n > 0) { // schwingende Kette auf ihrer Zeile
+        const float y = H - (b.note * .5f + .5f) / float(kZeilen) * H, al = 1 - stille / .9f; float m = .02f; for (int i = 0; i < b.n; ++i) m = std::max(m, std::abs(b.q[i])); const float sk = std::min(150.f, 46.f / m); Path k; k.startNewSubPath(0, y); for (int i = 0; i < b.n; ++i) k.lineTo(float(i) / float(b.n - 1) * W, y - b.q[i] * sk);
+        g.setColour(f.tinte.withAlpha(.25f * al)); g.fillRect(0.f, y - .5f, W, 1.f); g.setColour(f.tinte.withAlpha(al)); g.strokePath(k, juce::PathStrokeType(2.6f, juce::PathStrokeType::curved));
+    }
+    if (maus.x >= 0) { g.setColour(f.tinte.withAlpha(.8f)); g.drawEllipse(juce::Rectangle<float>(30, 22).withCentre(maus), 1.6f); }
+}
+void Buehne::malObjekt(Graphics& g) {
+    const auto& f = farben(2); const float W = float(getWidth()), H = float(getHeight()); const juce::Point<float> c(W * .30f, H * .5f);
+    const float gr = std::pow(2.f, .42f * wertVon("obj1")), bi = wertVon("obj3"), kr = wertVon("obj4"); float sum = .001f; for (int i = 0; i < std::min(b.n, kObjModen); ++i) sum += glatt[i];
+    // Koerper als Hoehenlinien; jede Schwingung verformt den Umriss
+    for (int ring = 0; ring < 9; ++ring) { const float t = 1 - float(ring) / 9.f; Path k; for (int s = 0; s <= 180; ++s) { const float a = 2 * kPi * float(s) / 180.f; float r = 1 + .07f * std::sin(2 * a + .6f) + .05f * std::sin(3 * a + 1.7f * kr * 3) + .10f * kr * std::cos(4 * a);
+            for (int i = 0; i < std::min(b.n, 40); ++i) if (glatt[i] > .002f) r += .17f * std::tanh(glatt[i] * 1.6f) * std::sin(float(i % 14 + 2) * a + float(i) * 1.3f + dreh * (2 + float(i % 5))) * (.35f + .65f * t) / (1 + .12f * float(i));
+            const float R = H * .355f * gr * t * r; const juce::Point<float> q(c.x + R * std::cos(a) * (1.25f + .35f * bi), c.y + R * std::sin(a) * (1 - .30f * bi)); s ? k.lineTo(q) : k.startNewSubPath(q); }
+        k.closeSubPath(); if (ring == 0) { g.setColour(f.tief.withAlpha(.55f)); g.fillPath(k); } g.setColour(f.tinte.withAlpha(ring == 0 ? 1.f : .62f - .05f * float(ring))); g.strokePath(k, juce::PathStrokeType(ring == 0 ? 2.6f : 1.2f)); }
+    // Rechts: die Schwingungen als Spektrum
+    const auto r = juce::Rectangle<float>(W * .60f, 46, W * .36f, H - 122); const auto& om = p.synth.objekt; const int ia = juce::jlimit(0, kObjekte - 1, int(wertVon("obja") + .5f)), ib = juce::jlimit(0, kObjekte - 1, int(wertVon("objb") + .5f)); g.setColour(f.tinte.withAlpha(.35f)); g.fillRect(r.getX(), r.getBottom(), r.getWidth(), 1.f);
+    auto x = [&](float v) { return r.getX() + r.getWidth() * klemm(std::log2(std::max(.5f, v) / .5f) / 7.f, 0.f, 1.f); };
+    const int n = kr < .001f ? om[ia].n : kr > .999f ? om[ib].n : std::max(om[ia].n, om[ib].n);
+    for (int i = 0; i < n; ++i) { auto v = [&](const ObjektModell& o, float& a) { const int j = std::min(i, std::max(0, o.n - 1)); a = i < o.n ? std::abs(o.amp[j]) : 0.f; return std::pow(std::max(.05f, o.f[j] / o.grund), 1 + .6f * bi); }; float a1, a2; const float v1 = v(om[ia], a1), v2 = v(om[ib], a2); const float px = x(v1 * std::pow(v2 / v1, kr)), a = mix(a1, a2, kr);
+        const float h = r.getHeight() * std::pow(klemm(a, 0, 1), .45f), l = i < kModen ? klemm(glatt[i] * 3.f, 0, 1) : 0; g.setColour(f.tinte.withAlpha(.32f + .68f * l)); g.fillRect(px - 1, r.getBottom() - h, 2.f, h); g.fillEllipse(px - 3 - 3 * l, r.getBottom() - h - 3 - 3 * l, 6 + 6 * l, 6 + 6 * l); }
+}
+void Buehne::malRaum(Graphics& g) {
+    const auto& f = farben(3); const float W = float(getWidth()), H = float(getHeight()); const juce::Point<float> c(W * .5f, H * .53f); const float K = wert::kruemmung(wertVon("geo2")), dim = wert::dimension(wertVon("geo1"));
+    const float wk = std::sqrt(std::abs(K)); auto proj = [&](float r) { if (K < -.05f) return std::tanh(wk * r / 2) / std::tanh(wk / 2); if (K > .05f) return std::tan(std::min(1.45f, wk * r / 2)) / std::tan(std::min(1.45f, wk / 2)); return r; };
+    float a[geo::nL][geo::nN]{}; if (b.engine == 3) for (int l = 0; l < geo::nL; ++l) for (int m = 0; m < geo::nN; ++m) { const int i = (l * geo::nN + m) * 2; a[l][m] = klemm(b.q[i] + b.q[i + 1], -1.2f, 1.2f); }
+    // Jede weitere Dimension erscheint als weiterer, verdrehter Schnitt durch den Raum
+    const float mehr = klemm(dim - 2, 0, 5), breite = klemm(dim - 1, .035f, 1.f); const int lagen = 1 + int(std::ceil(mehr)); const int RI = 15;
+    for (int la = lagen - 1; la >= 0; --la) { const float da = la == 0 ? 1.f : klemm(mehr - float(la - 1), 0, 1), kipp = la == 0 ? .50f : .50f + .34f * std::sin(dreh * .7f + float(la) * 1.25f), neig = la == 0 ? 0.f : .5f * std::sin(float(la) * 2.1f + dreh * .5f), sk = 1 - .07f * float(la);
+        for (int ri = 0; ri <= RI; ++ri) { const float r = float(ri) / float(RI), rp = proj(r); const int N = ri == 0 ? 1 : 6 * ri;
+            float rad[geo::nL]{}; for (int l = 0; l < geo::nL; ++l) for (int m = 0; m < geo::nN; ++m) rad[l] += a[l][m] * std::cos((float(m) + .5f) * kPi * r) * (l == 0 ? 1.f : std::pow(r, .5f * float(l)) * 1.3f);
+            for (int s = 0; s < N; ++s) { const float th = 2 * kPi * float(s) / float(N) + dreh * .35f + float(la) * .6f; float d = 0; const float c2 = 2 * std::cos(th); float x0 = std::cos(th), x1 = 1; for (int l = 0; l < geo::nL; ++l) { d += rad[l] * x1; const float n = c2 * x1 - x0; x0 = x1; x1 = n; }
+                const float R = W * .30f * sk * rp, X = R * std::cos(th), Y = R * std::sin(th) * kipp * breite, z = d * H * .24f; const juce::Point<float> q(c.x + X * std::cos(neig) - Y * std::sin(neig), c.y + X * std::sin(neig) * .5f + Y * std::cos(neig) - z);
+                const float gk = klemm((K < 0 ? mix(3.3f, 1.3f, rp) : mix(2.2f, 3.0f, rp)) + std::abs(d) * 3.4f, .8f, 7.f) * (la == 0 ? 1.f : .72f); g.setColour(f.tinte.withAlpha((la == 0 ? .92f : .34f) * da)); g.fillEllipse(q.x - gk, q.y - gk, 2 * gk, 2 * gk); } } }
+}
+void Buehne::wirke(const juce::MouseEvent& e) {
+    if (engine == 1) { const float sp = klemm(e.position.x / float(getWidth()), 0, 1) * kSpalten - .5f, ze = (1 - klemm(e.position.y / float(getHeight()), 0, 1)) * kZeilen - .5f; auto& m = p.synth.material;
+        if (e.mods.isRightButtonDown() || e.mods.isAltDown()) { for (int z = std::max(0, int(ze) - 4); z < std::min(kZeilen, int(ze) + 5); ++z) for (int s = std::max(0, int(sp) - 3); s < std::min(kSpalten, int(sp) + 4); ++s) m.setze(z, s, m.lies(z, s) * .6f); } else m.verletze(ze, sp, .3f, 1.7f, 1.1f); }
+    else { const auto a = achsen(); auto s = [&](const char* id, float v) { p.apvts.getParameter(id)->setValueNotifyingHost(klemm(v, 0, 1)); }; s(a.first, (e.position.x - 16) / float(getWidth() - 32)); s(a.second, 1 - (e.position.y - 16) / float(getHeight() - 32)); }
+    maus = e.position;
+}
+void Buehne::mouseDown(const juce::MouseEvent& e) { malt = true; if (engine != 1) { const auto a = achsen(); p.apvts.getParameter(a.first)->beginChangeGesture(); p.apvts.getParameter(a.second)->beginChangeGesture(); } wirke(e); }
+void Buehne::mouseDrag(const juce::MouseEvent& e) { if (malt) wirke(e); }
+void Buehne::mouseUp(const juce::MouseEvent&) { if (malt && engine != 1) { const auto a = achsen(); p.apvts.getParameter(a.first)->endChangeGesture(); p.apvts.getParameter(a.second)->endChangeGesture(); } malt = false; }
+void Buehne::mouseMove(const juce::MouseEvent& e) { maus = e.position; }
+void Buehne::mouseExit(const juce::MouseEvent&) { maus = {-1, -1}; }
+void Buehne::filesDropped(const juce::StringArray& a, int, int) { zieht = false; if (a.size() > 0) p.ladeSample(juce::File(a[0])); }
+
+// ================================================================ Editor
+void ScopeEditor::Tab::paint(Graphics& g) {
+    const auto& f = farben(nr); const bool an = e.engine == nr; auto r = getLocalBounds().toFloat(); g.setColour(an ? f.buehne : isMouseOver() ? Colour(0xff2d3038) : cFlaeche); g.fillRoundedRectangle(r, 8);
+    const Colour t = an ? f.tinte : cText; const char* unter[] = {"Der Takt erzeugt den Ton", "Dein Spiel hinterlässt Spuren", "Aus Samples werden Körper", "Trommeln in fremden Räumen"};
+    g.setColour(an ? f.tinte : f.akzent); const auto z = r.removeFromLeft(58).withSizeKeepingCentre(30, 30); const juce::PathStrokeType st(2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+    if (nr == 0) for (int i = 0; i < 4; ++i) { Path p; const float y = z.getY() + 3 + 8 * float(i), o = i == 2 ? 5.f : 0.f; for (int k = 0; k <= 20; ++k) { const float x = z.getX() + float(k) * 1.5f, yy = y + 2.6f * std::sin((float(k) + o) * .63f); k ? p.lineTo(x, yy) : p.startNewSubPath(x, yy); } g.strokePath(p, st); }
+    else if (nr == 1) { Path p; p.startNewSubPath(z.getX(), z.getY() + 9); p.lineTo(z.getX() + 11, z.getY() + 9); p.lineTo(z.getX() + 15, z.getY() + 24); p.lineTo(z.getX() + 19, z.getY() + 4); p.lineTo(z.getX() + 22, z.getY() + 13); p.lineTo(z.getRight(), z.getY() + 13); g.strokePath(p, st); }
+    else if (nr == 2) for (int i = 0; i < 3; ++i) { Path p; for (int k = 0; k <= 40; ++k) { const float a = 2 * kPi * float(k) / 40, R = (15 - 5 * float(i)) * (1 + .16f * std::sin(3 * a + .5f)); const juce::Point<float> q(z.getCentreX() + R * std::cos(a), z.getCentreY() + R * std::sin(a)); k ? p.lineTo(q) : p.startNewSubPath(q); } g.strokePath(p, st); }
+    else { g.drawEllipse(z.reduced(1), 2.2f); for (int i = 1; i < 4; ++i) { const float R = 13.f * std::tanh(float(i) * .75f); for (int k = 0; k < 4 * i; ++k) { const float a = 2 * kPi * float(k) / float(4 * i) + float(i) * .4f, d = 2.6f - .5f * float(i); g.fillEllipse(z.getCentreX() + R * std::cos(a) - d, z.getCentreY() + R * std::sin(a) - d, 2 * d, 2 * d); } } }
+    auto tx = r.withTrimmedRight(8).toNearestInt(); g.setColour(t); g.setFont(e.stil.gross(17)); g.drawText(engineNamen()[nr], tx.removeFromTop(getHeight() / 2 + 3).withTrimmedBottom(2), Justification::bottomLeft); g.setColour(an ? f.tinte.withAlpha(.9f) : cLeise); g.setFont(e.stil.text(14)); g.drawFittedText(U(unter[nr]), tx.withTrimmedTop(2), Justification::topLeft, 1, .8f);
+}
+void ScopeEditor::Tab::mouseDown(const juce::MouseEvent&) { e.p.setze("engine", float(nr)); e.aktualisiere(0); }
+
+ScopeEditor::ScopeEditor(ScopeProcessor& pr) : AudioProcessorEditor(pr), p(pr), buehne(pr, stil), tasten(pr.tasten, juce::MidiKeyboardComponent::horizontalKeyboard) {
+    setLookAndFeel(&stil); addAndMakeVisible(f);
+    for (int i = 0; i < 4; ++i) f.addAndMakeVisible(tabs.add(new Tab(*this, i))); f.addAndMakeVisible(buehne);
+    auto hi = [this](const String& s) { hilfeText = s; };
+    for (auto* id : {"schlag", "haerte", "rauschen", "strich", "extern", "ort", "abkling", "hell", "env_a", "env_d", "env_s", "env_r", "cut", "reso", "filthuelle", "stimmen", "gleiten", "bend", "lfo1_tempo", "lfo1_tiefe", "lfo2_tempo", "lfo2_tiefe", "rad_tiefe", "drive", "delay", "delay_fb", "hall", "hall_groesse", "laut"}) { auto* k = klein.add(new Knopf(p, stil, id, false)); k->hilfe = hi; f.addAndMakeVisible(k); }
+    const char* w[][2] = {{"lfo1_ziel", "Ziel"}, {"lfo1_form", "Form"}, {"lfo2_ziel", "Ziel"}, {"lfo2_form", "Form"}, {"rad_ziel", "Ziel"}, {"delay_zeit", "Echozeit"}, {"obja", "Körper A"}, {"objb", "Körper B"}};
+    for (auto& x : w) { auto* a = wahl.add(new Auswahl(p, stil, x[0], U(x[1]))); a->hilfe = hi; f.addAndMakeVisible(a); }
+    for (auto* b : {&zurueck, &vor, &preset, &sichern, &frost, &altern, &neu, &sample}) f.addAndMakeVisible(b);
+    for (auto* b : {&frost, &altern, &neu, &sample}) b->getProperties().set("buehne", true); preset.getProperties().set("links", true); zurueck.setTitle("Vorheriger Klang"); vor.setTitle(U("Nächster Klang"));
+    zurueck.onClick = [this] { p.ladePreset(p.presetNr - 1); }; vor.onClick = [this] { p.ladePreset(p.presetNr + 1); }; preset.onClick = [this] { presetMenue(); }; sichern.onClick = [this] { speichern(); };
+    frost.setClickingTogglesState(true); frostB = std::make_unique<juce::ButtonParameterAttachment>(*p.apvts.getParameter("frost"), frost);
+    altern.onClick = [this] { p.synth.material.altern(uint32_t(juce::Random::getSystemRandom().nextInt()), .35f); }; neu.onClick = [this] { p.synth.material.neu(); };
+    sample.onClick = [this] { wahlDatei = std::make_unique<juce::FileChooser>(U("Sample wählen"), juce::File(), "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3"); wahlDatei->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this](const juce::FileChooser& c) { if (c.getResult().existsAsFile()) p.ladeSample(c.getResult()); }); };
+    tasten.setAvailableRange(24, 108); tasten.setScrollButtonsVisible(false); tasten.setColour(juce::MidiKeyboardComponent::whiteNoteColourId, Colour(0xffe9e7e2)); tasten.setColour(juce::MidiKeyboardComponent::blackNoteColourId, cGrund); tasten.setColour(juce::MidiKeyboardComponent::keySeparatorLineColourId, Colour(0xff9a9890)); tasten.setColour(juce::MidiKeyboardComponent::shadowColourId, juce::Colours::transparentBlack); tasten.setColour(juce::MidiKeyboardComponent::textLabelColourId, Colour(0xff5c5b57)); f.addAndMakeVisible(tasten);
+    ordne(); setzeEngine(int(p.apvts.getRawParameterValue("engine")->load() + .5f));
+    setResizable(true, true); getConstrainer()->setFixedAspectRatio(double(BR) / HO); setResizeLimits(780, 780 * HO / BR, 2400, 2400 * HO / BR); const int b = int(p.fensterBreite); setSize(b, b * HO / BR); startTimerHz(40);
+}
+ScopeEditor::~ScopeEditor() { stopTimer(); for (auto* k : klein) k->s.setLookAndFeel(nullptr); for (auto* k : gross) k->s.setLookAndFeel(nullptr); for (auto* a : wahl) a->c.setLookAndFeel(nullptr); setLookAndFeel(nullptr); }
+
+void ScopeEditor::ordne() {
+    zurueck.setBounds(372, 14, 34, 34); preset.setBounds(410, 14, 316, 34); vor.setBounds(730, 14, 34, 34); sichern.setBounds(774, 14, 104, 34);
+    for (int i = 0; i < 4; ++i) tabs[i]->setBounds(16, 64 + i * 84, 250, 76); buehne.setBounds(276, 64, 908, 328);
+    auto knopf = [&](const String& id) -> juce::Component* { for (auto* k : klein) if (k->id == id) return k; for (auto* a : wahl) if (a->id == id) return a; return nullptr; };
+    gruppen.clear(); auto reihe = [&](int y, int h, std::initializer_list<std::pair<const char*, std::initializer_list<const char*>>> gs, int x0, int x1) {
+        const int luft = 10; float eh = 0; for (auto& g : gs) for (auto* id : g.second) eh += dynamic_cast<Auswahl*>(knopf(id)) ? 1.5f : 1.f; const float br = (float(x1 - x0) - float(luft) * float(gs.size() - 1) - 12.f * float(gs.size())) / eh; float x = float(x0);
+        for (auto& g : gs) { const float xs = x; x += 6; for (auto* id : g.second) { auto* k = knopf(id); const float w1 = br * (dynamic_cast<Auswahl*>(k) ? 1.5f : 1.f); k->setBounds(juce::Rectangle<float>(x + 3, float(y + 28), w1 - 6, float(h - 34)).toNearestInt()); x += w1; } x += 6; gruppen.push_back({U(g.first), juce::Rectangle<float>(xs, float(y), x - xs, float(h)).toNearestInt()}); x += float(luft); } };
+    reihe(404, 122, {{"Anregung", {"schlag", "haerte", "rauschen", "strich", "extern", "ort"}}}, 736, 1184);
+    reihe(536, 106, {{"Körper", {"abkling", "hell"}}, {"Hüllkurve", {"env_a", "env_d", "env_s", "env_r"}}, {"Filter", {"cut", "reso", "filthuelle"}}, {"Spiel", {"stimmen", "gleiten", "bend"}}}, 16, 1184);
+    reihe(652, 106, {{"LFO 1", {"lfo1_tempo", "lfo1_tiefe", "lfo1_ziel", "lfo1_form"}}, {"LFO 2", {"lfo2_tempo", "lfo2_tiefe", "lfo2_ziel", "lfo2_form"}}, {"Modrad", {"rad_tiefe", "rad_ziel"}}, {"Effekte", {"drive", "delay", "delay_zeit", "delay_fb", "hall", "hall_groesse"}}}, 16, 1184);
+    knopf("laut")->setBounds(1108, 2, 76, 58);
+    tasten.setBounds(16, 768, 1168, 66); tasten.setKeyWidth(1168.f / 50.f); // C1 bis C8: 50 weisse Tasten
+    sample.setBounds(850, 74, 134, 32); frost.setBounds(828, 74, 110, 32); altern.setBounds(944, 74, 90, 32); neu.setBounds(1040, 74, 134, 32);
+    knopf("obja")->setBounds(826, 330, 170, 54); knopf("objb")->setBounds(1002, 330, 170, 54); sample.setBounds(1040, 74, 134, 32);
+}
+void ScopeEditor::setzeEngine(int e) {
+    if (e == engine) return; engine = e; stil.engine = e; gross.clear();
+    for (int i = 0; i < 6; ++i) { auto* k = gross.add(new Knopf(p, stil, engineRegler[e][i].id, true)); k->hilfe = [this](const String& s) { hilfeText = s; }; k->setBounds(24 + i * 116, 412, 112, 108); f.addAndMakeVisible(k); }
+    for (auto* b : {&frost, &altern, &neu}) b->setVisible(e == 1); sample.setVisible(e == 2); for (auto* a : wahl) if (a->id.startsWith("obj")) a->setVisible(e == 2);
+    tasten.setColour(juce::MidiKeyboardComponent::keyDownOverlayColourId, farben(e).akzent); tasten.setColour(juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, farben(e).akzent.withAlpha(.35f)); f.repaint();
+}
+void ScopeEditor::aktualisiere(float dt) {
+    setzeEngine(int(p.apvts.getRawParameterValue("engine")->load() + .5f)); buehne.takt(engine, dt); const auto n = p.holePreset(); if (preset.getButtonText() != n) preset.setButtonText(n);
+    for (auto* a : wahl) if (a->id.startsWith("obj")) { const auto o = p.holeObjekt(); const String t = o.isEmpty() ? String("Eigenes") : o; if (a->c.getItemText(5) != t) { const int s = a->c.getSelectedId(); a->c.changeItemText(6, t); if (s == 6) a->c.setText(t, juce::dontSendNotification); } }
+    pl = p.synth.pegelL.load(); pr = p.synth.pegelR.load(); f.repaint(880, 0, 230, 60); f.repaint(16, 394, 720, 10); if (p.meldung.isNotEmpty()) { letzteMeldung = p.meldung; p.meldung = {}; meldungRest = 7; } meldungRest -= dt; const String h = hilfeText.isNotEmpty() ? hilfeText : meldungRest > 0 ? letzteMeldung : String(); if (buehne.hinweis != h) { buehne.hinweis = h; f.repaint(); }
+}
+void ScopeEditor::male(Graphics& g) {
+    g.fillAll(cGrund); const auto& fa = farben(engine);
+    g.setColour(cText); g.setFont(stil.gross(25)); g.drawText("Scope Synth", 18, 12, 260, 38, Justification::centredLeft);
+    for (int i = 0; i < 2; ++i) { const auto r = juce::Rectangle<float>(900, 24.f + 9.f * float(i), 200, 5); g.setColour(cRille); g.fillRoundedRectangle(r, 2.5f); const float db = 20 * std::log10(std::max(1e-4f, i ? pr : pl)), t = klemm((db + 54) / 54, 0, 1); if (t > .01f) { g.setColour(db > -2 ? Colour(0xffff6b5e) : fa.akzent); g.fillRoundedRectangle(r.withWidth(200 * t), 2.5f); } }
+    g.setColour(cFlaeche); g.fillRoundedRectangle(16, 404, 710, 122, 8);
+    for (auto& r : gruppen) { g.setColour(cFlaeche); g.fillRoundedRectangle(r.r.toFloat(), 8); g.setColour(fa.akzent); g.setFont(stil.text(15, true)); g.drawText(r.name, r.r.withHeight(26).withTrimmedLeft(12).withTrimmedTop(4), Justification::centredLeft); }
+}
+void ScopeEditor::paint(Graphics& g) { g.fillAll(cGrund); }
+void ScopeEditor::resized() { f.setBounds(0, 0, BR, HO); f.setTransform(juce::AffineTransform::scale(float(getWidth()) / BR)); p.fensterBreite = float(getWidth()); }
+
+static juce::File ordner() { return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+#if JUCE_MAC
+    .getChildFile("Application Support")
+#endif
+    .getChildFile("SQNZ Music").getChildFile("Scope Synth").getChildFile("Presets"); }
+void ScopeEditor::presetMenue() {
+    juce::PopupMenu m; for (int e = 0; e < 4; ++e) { juce::PopupMenu u; for (int i = 0; i < kPresets; ++i) if (presets[i].engine == e) u.addItem(i + 1, U(presets[i].name), true, i == p.presetNr && p.holePreset() == U(presets[i].name)); m.addSubMenu(engineNamen()[e], u); }
+    auto da = ordner().findChildFiles(juce::File::findFiles, false, "*.scope"); da.sort(); m.addSeparator(); if (da.isEmpty()) m.addItem(999, U("Noch keine eigenen Klänge"), false); else { juce::PopupMenu u; for (int i = 0; i < da.size(); ++i) u.addItem(1000 + i, da[i].getFileNameWithoutExtension()); m.addSubMenu(U("Eigene Klänge"), u); } m.addItem(998, U("Klang aus Datei laden …"));
+    m.setLookAndFeel(&stil); juce::Component::SafePointer<ScopeEditor> s(this);
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(preset), [s, da](int r) { if (!s || r == 0) return; auto lade = [s](const juce::File& d) { if (auto x = juce::parseXML(d)) { const float b = s->p.fensterBreite; s->p.ausXml(*x); s->p.fensterBreite = b; s->p.benenne(d.getFileNameWithoutExtension()); } };
+        if (r <= kPresets) s->p.ladePreset(r - 1); else if (r >= 1000) lade(da[r - 1000]); else if (r == 998) { s->wahlDatei = std::make_unique<juce::FileChooser>("Klang laden", ordner(), "*.scope"); s->wahlDatei->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [s, lade](const juce::FileChooser& c) { if (s && c.getResult().existsAsFile()) lade(c.getResult()); }); } });
+}
+void ScopeEditor::speichern() {
+    ordner().createDirectory(); wahlDatei = std::make_unique<juce::FileChooser>("Klang speichern", ordner().getChildFile(p.holePreset() + ".scope"), "*.scope"); juce::Component::SafePointer<ScopeEditor> s(this);
+    wahlDatei->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::warnAboutOverwriting, [s](const juce::FileChooser& c) { if (!s || c.getResult() == juce::File()) return; const auto d = c.getResult().withFileExtension("scope"); s->p.benenne(d.getFileNameWithoutExtension()); if (!s->p.alsXml()->writeTo(d)) s->p.meldung = U("Speichern fehlgeschlagen: ") + d.getFullPathName(); });
+}

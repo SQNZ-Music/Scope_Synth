@@ -1,0 +1,67 @@
+# Scope Synth
+
+Synthesizer-Plugin mit vier umschaltbaren Klangerzeugungen, die auf Physik beruhen statt auf Oszillatoren und Wavetables. VST3 für Mac und Windows, auf dem Mac zusätzlich Audio Unit, dazu eine eigenständige App.
+
+![Zeitkristall](docs/zeitkristall.png)
+
+| Engine | Idee |
+| --- | --- |
+| **Zeitkristall** | Ein Medium pulsiert im Takt. Aus Rauschen wächst ein Ton, dessen Höhe der Takt bestimmt. |
+| **Gedächtnis** | Das Material verformt sich, ermüdet und heilt. Dein Spiel hinterlässt Spuren, die im Projekt bleiben. |
+| **Objekt** | Aus einem Sample wird ein schwingender Körper, den du vergrößern, verbiegen und mit einem zweiten kreuzen kannst. |
+| **Geometrie** | Trommeln in 1 bis 7 Dimensionen, in flachen und gekrümmten Räumen. |
+
+![Gedächtnis](docs/gedaechtnis.png)
+![Objekt](docs/objekt.png)
+![Geometrie](docs/geometrie.png)
+
+## Auf dem Mac bauen
+
+Einmalig vorher `xcode-select --install`. Dann:
+
+```sh
+git clone https://github.com/SQNZ-Music/Scope_Synth.git
+cd Scope_Synth
+make plugin-mac
+make installieren
+```
+
+Danach die DAW neu starten. CMake und JUCE lädt der Build bei Bedarf selbst. Die fertigen Dateien liegen auch in `bin/`.
+
+## Windows
+
+GitHub baut bei jeder Änderung eine Windows- und eine Mac-Fassung: [Actions](https://github.com/SQNZ-Music/Scope_Synth/actions) öffnen, den neuesten Lauf anklicken, unten bei *Artifacts* herunterladen (GitHub-Anmeldung nötig). Installation: [docs/INSTALLATION.txt](docs/INSTALLATION.txt).
+
+Selbst bauen mit Visual Studio und CMake:
+
+```sh
+cmake -S . -B build -A x64
+cmake --build build --config Release
+```
+
+## Bedienen
+
+- **Bühne:** zeigt die laufende Simulation. Ziehen verändert zwei Regler zugleich. Bei Gedächtnis verletzt Ziehen das Material, Alt oder rechte Maustaste heilt es.
+- **Sample laden:** Datei auf die Bühne ziehen, egal in welcher Engine. Am besten einzelne Schläge auf Gegenstände.
+- **Audio als Anregung:** Sidechain in der DAW auf den Synth legen, „Audio“ aufdrehen, Note halten.
+- **Modulation:** zwei LFOs und das Modulationsrad. „Regler 1“ bis „Regler 6“ sind die großen Regler der aktiven Engine, von links gezählt.
+- **Strich:** Der Ort entscheidet mit, welcher Teilton anspricht. Wie bei einer echten Saite kann statt des Grundtons ein Flageolett kommen.
+- **Doppelklick** auf einen Regler stellt die Vorgabe her.
+- Ein geladener Klang bringt sein eigenes Material mit und ersetzt das aktuelle. Eigenes vorher speichern.
+
+## Aufbau
+
+| Pfad | Inhalt |
+| --- | --- |
+| `Source/Klang.h` | Klangkern ohne Abhängigkeiten |
+| `Source/Modell.h`, `Source/Analyse.h` | Material, Körper, Sample-Analyse |
+| `Source/Parameter.h`, `Source/Presets.h` | Regler und Werksklänge |
+| `Source/Plugin.*`, `Source/Oberflaeche.*` | Plugin und Oberfläche |
+| `Tests` | Messungen am Klangkern (`make test`) und Plugin-Test |
+| `docs/Recherche.md` | Quellen, Verfahren und wo vereinfacht wurde |
+
+Neue Version veröffentlichen: Nummer in `VERSION` ändern und einen Tag wie `v0.1.0` hochladen. Die Pakete hängen danach am Release.
+
+## Lizenzen Dritter
+
+[JUCE](https://juce.com) steht unter AGPLv3 oder einer kommerziellen Lizenz. Wer das Plugin weitergibt, braucht eines von beiden. Schriften: Instrument Sans und Unbounded unter der SIL Open Font License (`Fonts/`).

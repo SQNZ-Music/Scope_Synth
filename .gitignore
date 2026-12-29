@@ -1,0 +1,8 @@
+build/
+bin/
+.venv/
+CMakeLists.txt.user
+*.pkg
+.DS_Store
+__pycache__/
+*.wav

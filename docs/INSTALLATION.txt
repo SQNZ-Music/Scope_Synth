@@ -1,0 +1,18 @@
+SCOPE SYNTH INSTALLIEREN
+
+WINDOWS (10 oder neuer, 64 Bit)
+  "Scope Synth.vst3" (ganzer Ordner) kopieren nach:
+  C:\Program Files\Common Files\VST3
+  "Scope Synth.exe" läuft auch ohne DAW.
+
+MAC (macOS 11 oder neuer, Intel und Apple Silicon)
+  "Scope Synth.vst3"       nach  ~/Library/Audio/Plug-Ins/VST3
+  "Scope Synth.component"  nach  ~/Library/Audio/Plug-Ins/Components   (für Logic)
+
+  Das Plugin ist nicht bei Apple beglaubigt. Heruntergeladene Fassungen blockiert macOS deshalb.
+  Freigeben im Terminal:
+  xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Scope Synth.vst3"
+  xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"Scope Synth.component"
+  Wer selbst baut, braucht das nicht.
+
+Danach die DAW neu starten und die Plugins neu einlesen.

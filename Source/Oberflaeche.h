@@ -1,0 +1,74 @@
+#pragma once
+#include "Plugin.h"
+
+struct Farben { juce::Colour buehne, tinte, tief, akzent; };
+const Farben& farben(int engine);
+
+struct Stil : juce::LookAndFeel_V4 {
+    Stil();
+    juce::Typeface::Ptr normal, fett, titel; int engine = 0;
+    juce::Font text(float h, bool f = false) const { return juce::Font(juce::FontOptions(f ? fett : normal).withHeight(h)); }
+    juce::Font gross(float h) const { return juce::Font(juce::FontOptions(titel).withHeight(h)); }
+    juce::Typeface::Ptr getTypefaceForFont(const juce::Font&) override { return normal; }
+    void drawRotarySlider(juce::Graphics&, int, int, int, int, float, float, float, juce::Slider&) override;
+    void drawComboBox(juce::Graphics&, int, int, bool, int, int, int, int, juce::ComboBox&) override;
+    juce::Font getComboBoxFont(juce::ComboBox&) override { return text(15); }
+    void positionComboBoxText(juce::ComboBox&, juce::Label&) override;
+    void drawPopupMenuBackground(juce::Graphics&, int, int) override;
+    juce::Font getPopupMenuFont() override { return text(16); }
+    void drawButtonBackground(juce::Graphics&, juce::Button&, const juce::Colour&, bool, bool) override;
+    void drawButtonText(juce::Graphics&, juce::TextButton&, bool, bool) override;
+};
+
+// Drehregler mit Name; beim Bedienen erscheint der Wert an Stelle des Namens
+struct Knopf : juce::Component {
+    Knopf(ScopeProcessor&, Stil&, const juce::String& id, bool gross);
+    void paint(juce::Graphics&) override; void resized() override;
+    void mouseEnter(const juce::MouseEvent&) override; void mouseExit(const juce::MouseEvent&) override;
+    juce::String id, name; bool gross; Stil& stil; juce::Slider s; std::function<void(const juce::String&)> hilfe;
+    std::unique_ptr<juce::SliderParameterAttachment> bindung; bool drauf = false;
+};
+struct Auswahl : juce::Component {
+    Auswahl(ScopeProcessor&, Stil&, const juce::String& id, const juce::String& name);
+    void paint(juce::Graphics&) override; void resized() override;
+    void mouseEnter(const juce::MouseEvent&) override; void mouseExit(const juce::MouseEvent&) override;
+    juce::String id, name; Stil& stil; juce::ComboBox c; std::function<void(const juce::String&)> hilfe; std::unique_ptr<juce::ComboBoxParameterAttachment> bindung;
+};
+
+// Die Buehne zeigt den wirklichen Zustand der Simulation
+struct Buehne : juce::Component, juce::FileDragAndDropTarget {
+    Buehne(ScopeProcessor&, Stil&);
+    void paint(juce::Graphics&) override; void resized() override;
+    void takt(int engine, float dt);
+    void mouseDown(const juce::MouseEvent&) override; void mouseDrag(const juce::MouseEvent&) override; void mouseUp(const juce::MouseEvent&) override; void mouseMove(const juce::MouseEvent&) override;
+    void mouseExit(const juce::MouseEvent&) override;
+    bool isInterestedInFileDrag(const juce::StringArray&) override { return true; }
+    void fileDragEnter(const juce::StringArray&, int, int) override { zieht = true; repaint(); }
+    void fileDragExit(const juce::StringArray&) override { zieht = false; repaint(); }
+    void filesDropped(const juce::StringArray&, int, int) override;
+    juce::String hinweis;
+private:
+    void malZeit(juce::Graphics&); void malMaterial(juce::Graphics&); void malObjekt(juce::Graphics&); void malRaum(juce::Graphics&); void griff(juce::Graphics&);
+    void wirke(const juce::MouseEvent&); std::pair<const char*, const char*> achsen() const; void zeile(const scope::Bild&);
+    float wertVon(const char* id) const;
+    ScopeProcessor& p; Stil& stil; int engine = 0; scope::Bild b; juce::Image zeit, karte; int zeitPos = 0; float stille = 1, dreh = 0; bool zieht = false, malt = false; juce::Point<float> maus{-1, -1}; float glatt[scope::kModen]{};
+    std::vector<float> sinTab;
+};
+
+struct ScopeEditor : juce::AudioProcessorEditor, private juce::Timer {
+    explicit ScopeEditor(ScopeProcessor&); ~ScopeEditor() override;
+    void paint(juce::Graphics&) override; void resized() override;
+    void aktualisiere(float dt);          // auch fuer Bildschirmfotos im Test
+    void hilf(const juce::String& s) { hilfeText = s; aktualisiere(0); }
+private:
+    struct Flaeche : juce::Component { ScopeEditor& e; explicit Flaeche(ScopeEditor& x) : e(x) {} void paint(juce::Graphics& g) override { e.male(g); } };
+    struct Tab : juce::Component { Tab(ScopeEditor& x, int n) : e(x), nr(n) {} void paint(juce::Graphics&) override; void mouseDown(const juce::MouseEvent&) override; void mouseEnter(const juce::MouseEvent&) override { repaint(); } void mouseExit(const juce::MouseEvent&) override { repaint(); } ScopeEditor& e; int nr; };
+    void timerCallback() override { aktualisiere(1.f / 40.f); }
+    void male(juce::Graphics&); void setzeEngine(int); void presetMenue(); void speichern(); void ordne();
+    ScopeProcessor& p; Stil stil; Flaeche f{*this}; int engine = -1; juce::String hilfeText, letzteMeldung; float meldungRest = 0;
+    juce::OwnedArray<Tab> tabs; juce::OwnedArray<Knopf> gross, klein; juce::OwnedArray<Auswahl> wahl; Buehne buehne;
+    juce::TextButton zurueck{"<"}, vor{">"}, preset, sichern{"Speichern"}, frost{"Einfrieren"}, altern{"Altern"}, neu{"Neues Material"}, sample{"Sample laden"}; std::unique_ptr<juce::ButtonParameterAttachment> frostB;
+    juce::MidiKeyboardComponent tasten; std::unique_ptr<juce::FileChooser> wahlDatei; float pl = 0, pr = 0;
+    struct Gruppe { juce::String name; juce::Rectangle<int> r; }; std::vector<Gruppe> gruppen;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ScopeEditor)
+};
