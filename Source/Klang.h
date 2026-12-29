@@ -49,7 +49,7 @@ struct Stimme {
     // Anschlag
     int hitPos = 0, hitLen = 0; float hitAmp = 0; float nz = 0;
     // Zeitkristall
-    float takt = 0, taktInc = 0, eps = 0, beta = 1, wMittel = 0, sAlt = 0, wettb = 0; float rissUhr = 0; bool rissAn = false;
+    float takt = 0, taktInc = 0, eps = 0, beta = 1, wMittel = 0, wNorm = 1, sAlt = 0, wettb = 0; float rissUhr = 0; bool rissAn = false;
     float spann = 0, eAlt = 0, eNorm = 1, bogenK = 1, haarK = .1f, haar = 0, umlauf = 0;
     // Gedaechtnis
     float u[kMaxKette + 2], v[kMaxKette + 2], kf[kMaxKette + 2], kz[kMaxKette + 2], ep[kMaxKette + 2], arbeit[kMaxKette + 2];
@@ -122,7 +122,7 @@ struct Stimme {
         n = kModen; taktInc = 2.f * f0 / fs;
         eps = .85f * r[0]; beta = .02f + 42.f * r[1] * r[1];
         // Mittelwert von exp(beta(cos-1)), damit der Puls die mittlere Steifigkeit nicht verschiebt
-        float m = 0; for (int i = 0; i < 64; ++i) m += std::exp(beta * (std::cos(2 * kPi * (float(i) + .5f) / 64.f) - 1.f)); wMittel = m / 64.f;
+        float m = 0; for (int i = 0; i < 64; ++i) m += std::exp(beta * (std::cos(2 * kPi * (float(i) + .5f) / 64.f) - 1.f)); wMittel = m / 64.f; wNorm = 2.f / (1.f - std::exp(-2.f * beta));
         const float dichte = 1.f + 3.f * r[2]; wettb = r[3];
         const float rate = wert::risse(r[4]);
         if (rate > 0) { rissUhr += rate * float(kTakt) / fs; if (rissUhr >= 1.f) { rissUhr -= std::floor(rissUhr); rissAn = !rissAn; } } else { rissAn = false; rissUhr = 0; }
@@ -148,7 +148,7 @@ struct Stimme {
     Material* mat = nullptr;
     void kette(const float* r, const Werte& w, float sg, float dunkel, bool /*sofort*/) {
         zeile = klemm(float(note) * .5f, 0.f, kZeilen - 1.001f);
-        if (N == 0) { const float s = std::sin(kPi * f0 / fs) / .70f; N = int(klemm(kPi / (2.f * std::asin(std::min(.99f, s))), 4.f, float(kMaxKette))); }
+        if (N == 0) { const float s = std::sin(kPi * f0 / fs) / .58f; N = int(klemm(kPi / (2.f * std::asin(std::min(.99f, s))), 4.f, float(kMaxKette))); }
         const float lam = std::sin(kPi * std::min(f0, .30f * fs) / fs) / std::sin(kPi / float(2 * N)), l2 = lam * lam;
         streck = wert::streck(r[0]);
         const float klirr = r[3], verzug = r[4];
@@ -156,13 +156,13 @@ struct Stimme {
         float sum = 0;
         for (int i = 0; i < N; ++i) {
             const float s = (float(i) + .5f) / float(N) * float(kSpalten) - .5f; const int s0 = int(klemm(s, 0.f, kSpalten - 2.f)); const float st = klemm(s - float(s0), 0.f, 1.f);
-            const float D = mat ? (1 - zt) * ((1 - st) * mat->lies(z0, s0) + st * mat->lies(z0, s0 + 1)) + zt * ((1 - st) * mat->lies(z0 + 1, s0) + st * mat->lies(z0 + 1, s0 + 1)) : 0.f;
-            kz[i] = 1.f - .93f * D; kf[i] = 1.f - .93f * D * (1.f - klirr);  // Zug / Druck: offener und geschlossener Riss
-            sum += 1.f / std::sqrt(.5f * (kz[i] + kf[i]));
+            float D = mat ? (1 - zt) * ((1 - st) * mat->lies(z0, s0) + st * mat->lies(z0, s0 + 1)) + zt * ((1 - st) * mat->lies(z0 + 1, s0) + st * mat->lies(z0 + 1, s0 + 1)) : 0.f;
+            D *= w.matAnteil; kz[i] = 1.f - .93f * D; kf[i] = 1.f - .93f * D * (1.f - klirr);  // Zug / Druck: offener und geschlossener Riss
+            const float cw = std::cos(kPi * (float(i) + .5f) / float(N)); sum += 4.f * cw * cw / (kz[i] + kf[i]); // Rayleigh ueber die Kraft: sie laeuft glatt durch weiche Stellen
         }
-        const float langs = sum / float(N), komp = std::pow(langs * langs, 1.f - verzug);
+        const float langs = sum / float(N), komp = std::pow(langs, 1.f - verzug);
         for (int i = 0; i < N; ++i) { const float a = std::min(.96f, l2 * komp * kz[i]), c = std::min(.96f, l2 * komp * kf[i]); kz[i] = a; kf[i] = c; }
-        dK = daempf(sg); sig1 = klemm((.002f + .16f * dunkel) * std::min(1.f, l2 / .49f), 0.f, .2f);
+        dK = daempf(sg); sig1 = klemm((.002f + .16f * dunkel) * std::min(1.f, l2 / .336f), 0.f, .2f);
         norm = 2.f * klemm(std::pow(streck / .3f, -.35f), .8f, 3.f); ortKette = w.ort;
         haerteKette = w.haerte;
     }
@@ -204,6 +204,7 @@ struct Stimme {
             if (kreuz < .001f) lies(*oa, sA, f, si, a);
             else if (kreuz > .999f) lies(*ob, sB, f, si, a);
             else { float f2, s2, a2; lies(*oa, sA, f, si, a); lies(*ob, sB, f2, s2, a2); f = f * std::pow(f2 / f, kreuz); si = si * std::pow(s2 / si, kreuz); a += kreuz * (a2 - a); }
+            if (w.objHarm > 0) { const float v = f / f0; f *= std::pow(std::max(1.f, std::floor(v + .5f)) / v, w.objHarm); }
             const bool gut = f < .30f * fs && f > 12.f;
             // angenommene Modenform cos(k pi x): der Ort hebt und loescht Teiltoene
             const float form = .25f + .75f * std::abs(std::cos(kPi * x * float(i % 17 + 1)));
@@ -251,6 +252,7 @@ struct Stimme {
     void rechne(float* L, float* R, const float* ext, int anz, float restPegel) {
         float bowM = 1e-3f;
         if (strich > 0 && engine != Gedaechtnis) { for (int i = 0; i < n; ++i) bowM += b.we[i] * b.we[i]; bogenK = 4.f * (25.f + 130.f * strich) / fs * float(n) / bowM; haarK = 1.f - std::exp(-2 * kPi * .6f * f0 / fs); }
+        if (strich > 0 && engine == Gedaechtnis) { bogenK = 1.2f * (25.f + 130.f * strich) / fs; haarK = 1.f - std::exp(-2 * kPi * .8f * f0 / fs); }
         const int bogenOrt = N > 1 ? std::max(1, std::min(N - 1, int(klemm(ortKette, .03f, .97f) * float(N) + .5f))) : 1;
         for (int t = 0; t < anz; ++t) {
             // Anregung
@@ -285,30 +287,31 @@ struct Stimme {
         if ((zustand != An && env < 1e-4f) || (zustand == Aus_kling && laut < 2e-6f && hitPos >= hitLen)) zustand = Aus;
     }
 
-    float bogen(float vrel, float masse) const { // Reibkennlinie; nie staerker als das Haften selbst
-        const float a = 60.f, k = strich * .22f * std::sqrt(2 * a) * vrel * std::exp(-a * vrel * vrel + .5f);
-        return -klemm(k, -std::abs(vrel) / masse, std::abs(vrel) / masse);
+    // Selbsterregte Reibung (van der Pol): kleine Bewegung wird angefacht, grosse gebremst.
+    // Nachgiebiges Haar daempft die hohen Moden, sodass meist die tiefste gewinnt.
+    float streichkraft(float v, float mass) {
+        haar += haarK * (v - haar); const float x = haar / (mass * (.10f + .30f * strich));
+        return haar * (1.f - std::min(6.f, x * x)) + 2e-4f * z.bi() + .02f * strich * strich * z.bi() * std::min(1.f, std::abs(x));
     }
 
     void schrittBank(float kraft, float& L, float& R) {
         const int M = (n + 7) & ~7; float m = 1.f;
         if (engine == Zeitkristall) {
             takt += taktInc; if (takt >= 1.f) { takt -= 1.f; halb = !halb; if (bildFaellig && halb) { bildFaellig = false; male(); } }
-            const float w = (std::exp(beta * (std::cos(2 * kPi * takt) - 1.f)) - wMittel) / (.25f + .75f * (1.f - wMittel)); // schmale Pulse bleiben kraeftig
-            m = std::max(.02f, 1.f + eps * w * (beta < 1.f ? std::min(12.f, 1.25f / beta) * .8f + .2f : 1.45f));
+            // auf halben Hub normiert: kleine beta geben cos, grosse einen schmalen Puls gleicher Hoehe
+            const float w = (std::exp(beta * (std::cos(2 * kPi * takt) - 1.f)) - wMittel) * wNorm;
+            m = std::max(.02f, 1.f + eps * w);
         } else if (spann > 0) m = 1.f + std::min(1.4f, spann * eAlt);
-        if (strich > 0 && gehalten) { float v8[8]{}; for (int i = 0; i < M; i += 8) for (int j = 0; j < 8; ++j) v8[j] += b.we[i + j] * b.p[i + j]; float v = 0; for (float x : v8) v += x; 
-            // Selbsterregte Reibung (van der Pol): kleine Bewegung wird angefacht, grosse gebremst.
-            // Nachgiebiges Haar daempft die hohen Moden, sodass meist die tiefste gewinnt.
-            haar += haarK * (v - haar); const float x = haar / (.10f + .30f * strich); kraft += bogenK * (haar * (1.f - std::min(6.f, x * x)) + 2e-4f * z.bi() + .02f * strich * strich * z.bi() * std::min(1.f, std::abs(x))); }
+        if (strich > 0 && gehalten) { float v8[8]{}; for (int i = 0; i < M; i += 8) for (int j = 0; j < 8; ++j) v8[j] += b.we[i + j] * b.p[i + j]; float v = 0; for (float x : v8) v += x;  kraft += bogenK * streichkraft(v, 1.f); }
         float al[8]{}, ar[8]{}, ae[8]{};
         if (engine == Zeitkristall) {
             const float A = wettb * sAlt, B = 1.f - wettb;
             for (int i = 0; i < M; i += 8) for (int j = 0; j < 8; ++j) {
                 const int k = i + j; const float s = std::min(b.K[k] * m, 3.6f), q = b.q[k]; float p = b.p[k];
                 const float e = (p * p + b.K[k] * q * q) * b.ia[k];
-                const float dd = b.d[k] / (1.f + b.g[k] * (A + B * e));
-                p = p * dd - s * q + b.we[k] * kraft; b.p[k] = p; b.q[k] = q + p;
+                // Begrenzung skaliert Ort und Tempo gemeinsam: bleibt so bei jeder Staerke stabil und verstimmt nicht
+                const float gr = 1.f / (1.f + .5f * b.g[k] * (A + B * e));
+                p = (p * b.d[k] - s * q + b.we[k] * kraft) * gr; b.p[k] = p; b.q[k] = q * gr + p;
                 al[j] += b.wl[k] * p; ar[j] += b.wr[k] * p; ae[j] += e;
             }
         } else {
@@ -337,7 +340,7 @@ struct Stimme {
         float alt = 0;
         for (int i = 1; i < N; ++i) { const float vi = v[i]; const float re = v[i + 1]; v[i] = vi * dK + s[i] - s[i - 1] + sig1 * (alt - 2 * vi + re); alt = vi; }
         if (kraft != 0) for (int i = std::max(1, ort - w); i <= std::min(N - 1, ort + w); ++i) { const float x = float(i - ort) / bw; v[i] += kraft * std::exp(-x * x * 1.5f) * .9f; }
-        if (strich > 0 && gehalten) v[ort] += bogen(v[ort] - .16f * strich, 1.f) * .9f;
+        if (strich > 0 && gehalten) v[ort] += std::min(.7f, bogenK * float(N) * .5f) * streichkraft(v[ort], .5f);
         for (int i = 1; i < N; ++i) u[i] += v[i];
         const float pl = .17f * float(N), pr = .37f * float(N); const int a = int(pl), c = int(pr);
         const float xl = v[a] + (pl - float(a)) * (v[a + 1] - v[a]), xr = v[c] + (pr - float(c)) * (v[c + 1] - v[c]);
@@ -417,8 +420,29 @@ struct Synth {
         else if (zi == 9) w.cut = klemm(w.cut + .5f * m, 0.f, 1.f); else if (zi == 10) tonPlus += 12.f * m * std::abs(m); else if (zi == 11) lautPlus *= klemm(1.f + m, 0.f, 2.f);
         else if (zi == 12) w.rauschen = klemm(w.rauschen + m, 0.f, 1.f); else if (zi == 13) w.strich = klemm(w.strich + m, 0.f, 1.f);
     }
+    float schwing[3]{};
+    void makros(bool vor) {
+        auto zu = [](float& x, float ziel, float m) { x += m * (ziel - x); };
+        auto plus = [](float& x, float m, float lo = 0.f) { x = klemm(x + m, lo, 1.f); };
+        float* r = w.r[w.engine]; const float ve = std::max(0.f, -w.charakter), fr = std::max(0.f, w.charakter);
+        // vertraut: Teiltoene harmonisch, Material heil, keine Spruenge. fremd: das Gegenteil
+        switch (w.engine) {
+        case Zeitkristall: zu(r[2], 0, ve); zu(r[3], .1f, .5f * ve); zu(r[0], .6f, .6f * ve); r[4] = ve > .6f ? 0.f : r[4] * (1 - ve); zu(r[2], .78f, .8f * fr); zu(r[4], .56f, fr); zu(r[5], r[5] < 0 ? -.2917f : .2917f, fr); break;
+        case Gedaechtnis: zu(r[0], .95f, ve); zu(r[3], 0, ve); zu(r[4], 0, ve); w.matAnteil = 1 - ve; zu(r[0], .25f, .8f * fr); zu(r[3], .9f, fr); zu(r[4], .65f, fr); break;
+        case Objekt: w.objHarm = ve; zu(r[2], 0, ve); zu(r[2], r[2] < 0 ? -.75f : .75f, fr); zu(r[4], .7f, fr); break;
+        default: zu(r[3], 1, ve); zu(r[5], 0, ve); zu(r[3], 0, fr); zu(r[0], .85f, .7f * fr); zu(r[1], -.8f, fr); zu(r[4], .5f, fr); break;
+        }
+        plus(w.hell, .45f * w.farbe); plus(w.haerte, .3f * w.farbe); if (w.farbe < 0) plus(w.cut, .42f * w.farbe);
+        plus(w.abkling, .35f * w.laenge); plus(w.rel, .3f * w.laenge); if (w.laenge < 0) { zu(w.s, 0, -w.laenge); zu(w.d, .32f, -w.laenge); }
+        if (w.raum < 0) { w.hall *= 1 + w.raum; w.delay *= 1 + w.raum; } else { zu(w.hall, .8f, w.raum); zu(w.hallGroesse, .9f, w.raum); zu(w.delay, .4f, .6f * w.raum); }
+        const float tempo[3] = {.21f, .34f, 5.2f}; for (int i = 0; i < 3; ++i) { if (vor) schwing[i] += tempo[i] * float(kTakt) / fs; if (schwing[i] >= 1) schwing[i] -= 1; }
+        if (const float b = w.bewegung; b > 0) {
+            const float s1 = b * std::sin(2 * kPi * schwing[0]), s2 = b * std::sin(2 * kPi * schwing[1]); plus(w.ort, .28f * s1); tonPlus += .14f * b * std::sin(2 * kPi * schwing[2]);
+            switch (w.engine) { case Zeitkristall: plus(r[1], .28f * s2); break; case Gedaechtnis: plus(w.hell, .25f * s2); break; case Objekt: plus(r[2], .16f * s2 * (1 - ve), -1.f); plus(r[0], .4f * s1, -1.f); break; default: plus(r[1], .5f * s2, -1.f); plus(r[2], .35f * b); break; }
+        }
+    }
     void takten(bool vor = true) {        // vor=false: nur Werte uebernehmen, Zeit steht
-        w = roh; w.engine = std::max(0, std::min(3, w.engine)); tonPlus = bend * roh.bend; lautPlus = 1;
+        w = roh; w.engine = std::max(0, std::min(3, w.engine)); tonPlus = bend * roh.bend; lautPlus = std::pow(10.f, roh.trim * 1.5f); makros(vor); // trim: +-30 dB
         for (int i = 0; i < 2; ++i) {
             const auto& l = roh.lfo[i]; if (vor) lfoPhase[i] += wert::lfo(l.tempo) * float(kTakt) / fs;
             if (lfoPhase[i] >= 1) { lfoPhase[i] -= std::floor(lfoPhase[i]); lfoAlt[i] = lfoSprung[i]; lfoSprung[i] = z.bi(); }
@@ -454,7 +478,7 @@ struct Synth {
     static float satt(float x) { x = klemm(x, -3.f, 3.f); return x * (27 + x * x) / (27 + 9 * x * x); }
     void effekte(float& l, float& r) {
         driveG += .0005f * (w.drive - driveG); lautG += .0005f * (w.laut * w.laut * lautPlus - lautG); hallMix += .0005f * (w.hall - hallMix); delayMix += .0005f * (w.delay - delayMix);
-        l *= .5f; r *= .5f;
+        l = klemm(l * .5f, -8.f, 8.f); r = klemm(r * .5f, -8.f, 8.f);
         if (driveG > .0005f) { const float g = 1 + driveG * driveG * 24, k = 1.f / std::sqrt(g); l = satt(l * g) * k * (1 + driveG); r = satt(r * g) * k * (1 + driveG); }
         // Gleichanteil entfernen (entsteht durch bleibende Verformung)
         const float hc = 1.f - 50.f / fs; float x = l; hpyl = x - hpxl + hc * hpyl; hpxl = x; l = hpyl; x = r; hpyr = x - hpxr + hc * hpyr; hpxr = x; r = hpyr;

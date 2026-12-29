@@ -41,6 +41,9 @@ struct Werte {
     float drive = 0, delay = 0, delayFb = .4f, hall = 0, hallGroesse = .6f, laut = .7f;
     int delayZeit = 5;
     double bpm = 120;
+    // Einfache Regler: verschieben die uebrigen Werte, ohne sie zu ueberschreiben
+    float charakter = 0, farbe = 0, laenge = 0, bewegung = 0, raum = 0, trim = 0;
+    float objHarm = 0, matAnteil = 1;       // nur intern, von charakter gesetzt
 };
 
 // Gemeinsames Material fuer die Gedaechtnis-Engine: 0 = neu, 1 = zerstoert.

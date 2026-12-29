@@ -63,10 +63,13 @@ struct ScopeEditor : juce::AudioProcessorEditor, private juce::Timer {
 private:
     struct Flaeche : juce::Component { ScopeEditor& e; explicit Flaeche(ScopeEditor& x) : e(x) {} void paint(juce::Graphics& g) override { e.male(g); } };
     struct Tab : juce::Component { Tab(ScopeEditor& x, int n) : e(x), nr(n) {} void paint(juce::Graphics&) override; void mouseDown(const juce::MouseEvent&) override; void mouseEnter(const juce::MouseEvent&) override { repaint(); } void mouseExit(const juce::MouseEvent&) override { repaint(); } ScopeEditor& e; int nr; };
+    // Einfache Ansicht: Klaenge nach Art sortiert, ein Klick laedt
+    struct PresetFeld : juce::Component { explicit PresetFeld(ScopeEditor& x) : e(x) {} void paint(juce::Graphics&) override; void mouseDown(const juce::MouseEvent&) override; void mouseMove(const juce::MouseEvent&) override; void mouseExit(const juce::MouseEvent&) override { unter = {-1, -1}; repaint(); }
+        juce::Rectangle<int> artFeld(int) const, klangFeld(int) const; std::vector<int> liste() const; ScopeEditor& e; int art = 0, bekannt = -1; juce::Point<int> unter{-1, -1}; };
     void timerCallback() override { aktualisiere(1.f / 40.f); }
-    void male(juce::Graphics&); void setzeEngine(int); void presetMenue(); void speichern(); void ordne();
+    void male(juce::Graphics&); void setzeEngine(int); void presetMenue(); void speichern(); void ordne(); void ansicht();
     ScopeProcessor& p; Stil stil; Flaeche f{*this}; int engine = -1; juce::String hilfeText, letzteMeldung; float meldungRest = 0;
-    juce::OwnedArray<Tab> tabs; juce::OwnedArray<Knopf> gross, klein; juce::OwnedArray<Auswahl> wahl; Buehne buehne;
+    juce::OwnedArray<Tab> tabs; juce::OwnedArray<Knopf> gross, klein, makro; PresetFeld presetFeld{*this}; juce::TextButton einfach{"Einfach"}, profi{"Profi"}; juce::OwnedArray<Auswahl> wahl; Buehne buehne;
     juce::TextButton zurueck{"<"}, vor{">"}, preset, sichern{"Speichern"}, frost{"Einfrieren"}, altern{"Altern"}, neu{"Neues Material"}, sample{"Sample laden"}; std::unique_ptr<juce::ButtonParameterAttachment> frostB;
     juce::MidiKeyboardComponent tasten; std::unique_ptr<juce::FileChooser> wahlDatei; float pl = 0, pr = 0;
     struct Gruppe { juce::String name; juce::Rectangle<int> r; }; std::vector<Gruppe> gruppen;

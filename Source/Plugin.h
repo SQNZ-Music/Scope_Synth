@@ -41,7 +41,7 @@ public:
     juce::String meldung;                             // nur Message-Thread
     int presetNr = 0;
     std::atomic<bool> rechnet{false}; std::atomic<float> fortschritt{0};
-    float fensterBreite = 1020;
+    float fensterBreite = 1020; bool profi = false;
     void benenne(const juce::String& n) { const juce::ScopedLock l(ergebnisSperre); presetName = n; }
 
 private:
@@ -50,7 +50,7 @@ private:
     void lies();
     void midi(const juce::MidiMessage&);
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
-    struct Zeiger { std::atomic<float>*r[4][6], *engine, *objA, *objB, *frost, *schlag, *haerte, *rauschen, *strich, *ext, *ort, *abkling, *hell, *a, *d, *s, *rel, *cut, *reso, *fh, *lt[2], *lx[2], *lz[2], *lf[2], *rz, *rt, *gl, *st, *bend, *drive, *delay, *dfb, *dz, *hall, *hg, *laut; } z{};
+    struct Zeiger { std::atomic<float>*r[4][6], *engine, *objA, *objB, *frost, *schlag, *haerte, *rauschen, *strich, *ext, *ort, *abkling, *hell, *a, *d, *s, *rel, *cut, *reso, *fh, *lt[2], *lx[2], *lz[2], *lf[2], *rz, *rt, *gl, *st, *bend, *drive, *delay, *dfb, *dz, *hall, *hg, *laut, *makro[6]; } z{};
     juce::SpinLock sperre; scope::ObjektModell wartend; std::atomic<bool> neuesObjekt{false};
     juce::CriticalSection ergebnisSperre; scope::ObjektModell ergebnis; juce::String ergebnisName, presetName, objektName; int ergebnisArt = 0;
     scope::ObjektModell eigenes; bool hatEigenes = false; // Kopie fuers Speichern

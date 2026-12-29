@@ -2,7 +2,7 @@
 
 Synthesizer-Plugin mit vier umschaltbaren Klangerzeugungen, die auf Physik beruhen statt auf Oszillatoren und Wavetables. VST3 für Mac und Windows, auf dem Mac zusätzlich Audio Unit, dazu eine eigenständige App.
 
-![Zeitkristall](docs/zeitkristall.png)
+![Einfache Ansicht](docs/einfach.png)
 
 | Engine | Idee |
 | --- | --- |
@@ -11,6 +11,7 @@ Synthesizer-Plugin mit vier umschaltbaren Klangerzeugungen, die auf Physik beruh
 | **Objekt** | Aus einem Sample wird ein schwingender Körper, den du vergrößern, verbiegen und mit einem zweiten kreuzen kannst. |
 | **Geometrie** | Trommeln in 1 bis 7 Dimensionen, in flachen und gekrümmten Räumen. |
 
+![Zeitkristall](docs/zeitkristall.png)
 ![Gedächtnis](docs/gedaechtnis.png)
 ![Objekt](docs/objekt.png)
 ![Geometrie](docs/geometrie.png)
@@ -46,6 +47,18 @@ cmake --build build --config Release
 ```
 
 ## Bedienen
+
+**Einfach** zeigt 62 Klänge nach Art sortiert und fünf Regler, die in jeder Engine dasselbe bedeuten:
+
+| Regler | links | rechts |
+| --- | --- | --- |
+| Charakter | vertraut: Teiltöne stimmig, Material heil | fremd: verbogen, sprunghaft, vieldimensional |
+| Farbe | dunkel | hell |
+| Länge | kurz gezupft | lang ausklingend |
+| Bewegung | ruhig | wandert und vibriert |
+| Raum | trocken | weit |
+
+Diese Regler verschieben den Klang nur, die Profi-Regler bleiben, wo sie sind. **Profi** zeigt alle Regler.
 
 - **Bühne:** zeigt die laufende Simulation. Ziehen verändert zwei Regler zugleich. Bei Gedächtnis verletzt Ziehen das Material, Alt oder rechte Maustaste heilt es.
 - **Sample laden:** Datei auf die Bühne ziehen, egal in welcher Engine. Am besten einzelne Schläge auf Gegenstände.

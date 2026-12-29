@@ -35,6 +35,12 @@ inline const Regler engineRegler[4][6] = {
      {"geo6", "Raumwelle", 0.f, false, "Eine Welle läuft durch die Krümmung und verbiegt alle Teiltöne."}}};
 
 inline const Regler allgemein[] = {
+    {"m_charakter", "Charakter", 0.f, true, "Links klingt es vertraut und stimmig wie ein bekanntes Instrument, rechts fremd und wild. Mitte: wie gespeichert."},
+    {"m_farbe", "Farbe", 0.f, true, "Links dunkel und weich, rechts hell und hart."},
+    {"m_laenge", "Länge", 0.f, true, "Links kurz gezupft, rechts lang ausklingend."},
+    {"m_bewegung", "Bewegung", 0.f, false, "Lässt den Klang langsam wandern und leicht vibrieren."},
+    {"m_raum", "Raum", 0.f, true, "Links trocken, rechts riesiger Hall mit Echo."},
+    {"trim", "Presetpegel", 0.f, true, "Gleicht die Lautstärke der Presets an."},
     {"schlag", "Anschlag", .8f, false, "Stärke des Schlags zu Beginn jeder Note."},
     {"haerte", "Härte", .5f, false, "Weicher Filz bis harter Stahl. Färbt auch das Rauschen."},
     {"rauschen", "Rauschen", 0.f, false, "Treibt den Körper an, solange die Taste gehalten wird."},
@@ -84,6 +90,8 @@ inline juce::String zahl(float v, int n) { return juce::String(v, n).replaceChar
 inline juce::String prozent(float v) { return juce::String(juce::roundToInt(v * 100)) + " %"; }
 inline juce::String zeitText(float s) { return s < 1 ? juce::String(juce::roundToInt(s * 1000)) + " ms" : zahl(s, s < 10 ? 1 : 0) + " s"; }
 inline juce::String text(const juce::String& id, float v) {
+    if (id == "trim") return (v > 0 ? "+" : "") + zahl(v * 30, 1) + " dB";
+    if (id == "m_charakter" || id == "m_farbe" || id == "m_laenge" || id == "m_raum") { const char* w[4][2] = {{"vertraut", "fremd"}, {"dunkel", "hell"}, {"kurz", "lang"}, {"trocken", "weit"}}; const int k = id == "m_charakter" ? 0 : id == "m_farbe" ? 1 : id == "m_laenge" ? 2 : 3; return std::abs(v) < .005f ? juce::String("wie gespeichert") : juce::String(w[k][v > 0]) + " " + juce::String(juce::roundToInt(std::abs(v) * 100)); }
     if (id == "zeit3") return zahl(1 + 3 * v, 2) + U("×");
     if (id == "zeit5") { const float r = wert::risse(v); return r <= 0 ? juce::String("aus") : zahl(r, 1) + " Hz"; }
     if (id == "zeit6") return (v > 0 ? "+" : "") + zahl(v * 24, 1) + " HT";

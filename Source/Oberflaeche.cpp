@@ -40,11 +40,11 @@ void Stil::drawComboBox(Graphics& g, int w, int h, bool, int, int, int, int, juc
 void Stil::positionComboBoxText(juce::ComboBox& c, juce::Label& l) { l.setBounds(5, 0, c.getWidth() - 24, c.getHeight()); l.setFont(getComboBoxFont(c)); l.setMinimumHorizontalScale(.8f); }
 void Stil::drawButtonBackground(Graphics& g, juce::Button& b, const Colour&, bool d, bool u) {
     auto r = b.getLocalBounds().toFloat(); const auto& f = farben(engine); const bool buehne = b.getProperties()["buehne"];
-    Colour c = buehne ? f.tinte.withAlpha(b.getToggleState() ? 1.f : d || u ? .30f : .17f) : (d || u ? Colour(0xff464a56) : cRille); g.setColour(c); g.fillRoundedRectangle(r, 5);
+    Colour c = buehne ? f.tinte.withAlpha(b.getToggleState() ? 1.f : d || u ? .30f : .17f) : b.getToggleState() ? f.akzent : (d || u ? Colour(0xff464a56) : cRille); g.setColour(c); g.fillRoundedRectangle(r, 5);
 }
 void Stil::drawButtonText(Graphics& g, juce::TextButton& b, bool, bool) {
     const auto& f = farben(engine); const bool buehne = b.getProperties()["buehne"]; const auto t = b.getButtonText();
-    g.setColour(buehne ? (b.getToggleState() ? f.buehne : f.tinte) : cText);
+    g.setColour(buehne ? (b.getToggleState() ? f.buehne : f.tinte) : b.getToggleState() ? cGrund : cText);
     if (t == "<" || t == ">") { const float s = t == "<" ? -1.f : 1.f; const auto c = b.getLocalBounds().toFloat().getCentre(); Path p; p.startNewSubPath(c.x - 3 * s, c.y - 6); p.lineTo(c.x + 3 * s, c.y); p.lineTo(c.x - 3 * s, c.y + 6); g.strokePath(p, juce::PathStrokeType(2)); return; }
     g.setFont(text(16)); g.drawFittedText(t, b.getLocalBounds().reduced(10, 0), b.getProperties()["links"] ? Justification::centredLeft : Justification::centred, 1, .8f);
 }
@@ -177,7 +177,27 @@ void ScopeEditor::Tab::paint(Graphics& g) {
     else { g.drawEllipse(z.reduced(1), 2.2f); for (int i = 1; i < 4; ++i) { const float R = 13.f * std::tanh(float(i) * .75f); for (int k = 0; k < 4 * i; ++k) { const float a = 2 * kPi * float(k) / float(4 * i) + float(i) * .4f, d = 2.6f - .5f * float(i); g.fillEllipse(z.getCentreX() + R * std::cos(a) - d, z.getCentreY() + R * std::sin(a) - d, 2 * d, 2 * d); } } }
     auto tx = r.withTrimmedRight(8).toNearestInt(); g.setColour(t); g.setFont(e.stil.gross(17)); g.drawText(engineNamen()[nr], tx.removeFromTop(getHeight() / 2 + 3).withTrimmedBottom(2), Justification::bottomLeft); g.setColour(an ? f.tinte.withAlpha(.9f) : cLeise); g.setFont(e.stil.text(14)); g.drawFittedText(U(unter[nr]), tx.withTrimmedTop(2), Justification::topLeft, 1, .8f);
 }
-void ScopeEditor::Tab::mouseDown(const juce::MouseEvent&) { e.p.setze("engine", float(nr)); e.aktualisiere(0); }
+void ScopeEditor::Tab::mouseDown(const juce::MouseEvent&) {
+    const char* was[] = {"Halte eine Taste: Die hellen und dunklen Felder sind Wellen. Der Takt des Mediums lässt sie wachsen und bestimmt die Tonhöhe.",
+        "Die weiße Linie ist deine Saite. Dunkle Stellen sind verschlissen. Mit der Maus kannst du das Material selbst verletzen.",
+        "Der Umriss ist der klingende Körper, rechts stehen seine Teiltöne. Zieh ein eigenes Sample hierher, um einen neuen zu bauen.",
+        "Die Punkte sind das Fell einer Trommel. Zieh nach oben für mehr Dimensionen, zur Seite für mehr Krümmung."};
+    e.p.setze("engine", float(nr)); e.p.meldung = U(was[nr]); e.aktualisiere(0); }
+
+juce::Rectangle<int> ScopeEditor::PresetFeld::artFeld(int i) const { const int b = (getWidth() - 9 * 6) / 10; return {i * (b + 6), 0, b, 32}; }
+juce::Rectangle<int> ScopeEditor::PresetFeld::klangFeld(int i) const { const int b = (getWidth() - 3 * 8) / 4; return {(i % 4) * (b + 8), 42 + (i / 4) * 44, b, 38}; }
+std::vector<int> ScopeEditor::PresetFeld::liste() const { std::vector<int> v; for (int i = 0; i < kPresets; ++i) if (presets[i].art == art) v.push_back(i); return v; }
+void ScopeEditor::PresetFeld::paint(Graphics& g) {
+    const auto& fa = farben(e.engine); const auto name = e.p.holePreset();
+    for (int i = 0; i < kKategorien; ++i) { const auto r = artFeld(i); const bool an = i == art; g.setColour(an ? fa.akzent : r.contains(unter) ? Colour(0xff464a56) : cRille); g.fillRoundedRectangle(r.toFloat(), 5); g.setColour(an ? cGrund : cText); g.setFont(e.stil.text(15.5f, an)); g.drawFittedText(U(kategorieNamen[i]), r.reduced(4, 0), Justification::centred, 1, .8f); }
+    const auto l = liste(); for (size_t k = 0; k < l.size(); ++k) { const auto r = klangFeld(int(k)); const auto& pr = presets[l[k]]; const auto& f = farben(pr.engine); const bool an = name == U(pr.name);
+        g.setColour(an ? f.buehne : r.contains(unter) ? Colour(0xff363943) : cFlaeche); g.fillRoundedRectangle(r.toFloat(), 6); g.setColour(an ? f.tinte : f.akzent); g.fillEllipse(float(r.getX()) + 14, float(r.getCentreY()) - 4.5f, 9, 9); g.setColour(an ? f.tinte : cText); g.setFont(e.stil.text(17, an)); g.drawFittedText(U(pr.name), r.withTrimmedLeft(34).withTrimmedRight(8), Justification::centredLeft, 1, .8f); }
+}
+void ScopeEditor::PresetFeld::mouseMove(const juce::MouseEvent& m) { unter = m.getPosition(); repaint(); }
+void ScopeEditor::PresetFeld::mouseDown(const juce::MouseEvent& m) {
+    for (int i = 0; i < kKategorien; ++i) if (artFeld(i).contains(m.getPosition())) { art = i; repaint(); return; }
+    const auto l = liste(); for (size_t k = 0; k < l.size(); ++k) if (klangFeld(int(k)).contains(m.getPosition())) { e.p.ladePreset(l[k]); bekannt = l[k]; e.aktualisiere(0); repaint(); return; }
+}
 
 ScopeEditor::ScopeEditor(ScopeProcessor& pr) : AudioProcessorEditor(pr), p(pr), buehne(pr, stil), tasten(pr.tasten, juce::MidiKeyboardComponent::horizontalKeyboard) {
     setLookAndFeel(&stil); addAndMakeVisible(f);
@@ -186,6 +206,8 @@ ScopeEditor::ScopeEditor(ScopeProcessor& pr) : AudioProcessorEditor(pr), p(pr), 
     for (auto* id : {"schlag", "haerte", "rauschen", "strich", "extern", "ort", "abkling", "hell", "env_a", "env_d", "env_s", "env_r", "cut", "reso", "filthuelle", "stimmen", "gleiten", "bend", "lfo1_tempo", "lfo1_tiefe", "lfo2_tempo", "lfo2_tiefe", "rad_tiefe", "drive", "delay", "delay_fb", "hall", "hall_groesse", "laut"}) { auto* k = klein.add(new Knopf(p, stil, id, false)); k->hilfe = hi; f.addAndMakeVisible(k); }
     const char* w[][2] = {{"lfo1_ziel", "Ziel"}, {"lfo1_form", "Form"}, {"lfo2_ziel", "Ziel"}, {"lfo2_form", "Form"}, {"rad_ziel", "Ziel"}, {"delay_zeit", "Echozeit"}, {"obja", "Körper A"}, {"objb", "Körper B"}};
     for (auto& x : w) { auto* a = wahl.add(new Auswahl(p, stil, x[0], U(x[1]))); a->hilfe = hi; f.addAndMakeVisible(a); }
+    for (auto* id : {"m_charakter", "m_farbe", "m_laenge", "m_bewegung", "m_raum"}) { auto* k = makro.add(new Knopf(p, stil, id, true)); k->hilfe = hi; f.addAndMakeVisible(k); }
+    f.addAndMakeVisible(presetFeld); f.addAndMakeVisible(einfach); f.addAndMakeVisible(profi); einfach.onClick = [this] { p.profi = false; ansicht(); }; profi.onClick = [this] { p.profi = true; ansicht(); };
     for (auto* b : {&zurueck, &vor, &preset, &sichern, &frost, &altern, &neu, &sample}) f.addAndMakeVisible(b);
     for (auto* b : {&frost, &altern, &neu, &sample}) b->getProperties().set("buehne", true); preset.getProperties().set("links", true); zurueck.setTitle("Vorheriger Klang"); vor.setTitle(U("Nächster Klang"));
     zurueck.onClick = [this] { p.ladePreset(p.presetNr - 1); }; vor.onClick = [this] { p.ladePreset(p.presetNr + 1); }; preset.onClick = [this] { presetMenue(); }; sichern.onClick = [this] { speichern(); };
@@ -196,9 +218,10 @@ ScopeEditor::ScopeEditor(ScopeProcessor& pr) : AudioProcessorEditor(pr), p(pr), 
     ordne(); setzeEngine(int(p.apvts.getRawParameterValue("engine")->load() + .5f));
     setResizable(true, true); getConstrainer()->setFixedAspectRatio(double(BR) / HO); setResizeLimits(780, 780 * HO / BR, 2400, 2400 * HO / BR); const int b = int(p.fensterBreite); setSize(b, b * HO / BR); startTimerHz(40);
 }
-ScopeEditor::~ScopeEditor() { stopTimer(); for (auto* k : klein) k->s.setLookAndFeel(nullptr); for (auto* k : gross) k->s.setLookAndFeel(nullptr); for (auto* a : wahl) a->c.setLookAndFeel(nullptr); setLookAndFeel(nullptr); }
+ScopeEditor::~ScopeEditor() { stopTimer(); for (auto* k : klein) k->s.setLookAndFeel(nullptr); for (auto* k : gross) k->s.setLookAndFeel(nullptr); for (auto* k : makro) k->s.setLookAndFeel(nullptr); for (auto* a : wahl) a->c.setLookAndFeel(nullptr); setLookAndFeel(nullptr); }
 
 void ScopeEditor::ordne() {
+    einfach.setBounds(204, 14, 76, 34); profi.setBounds(284, 14, 70, 34); for (int i = 0; i < 5; ++i) makro[i]->setBounds(16 + i * 1168 / 5 + 48, 412, 1168 / 5 - 96, 116); presetFeld.setBounds(16, 546, 1168, 212);
     zurueck.setBounds(372, 14, 34, 34); preset.setBounds(410, 14, 316, 34); vor.setBounds(730, 14, 34, 34); sichern.setBounds(774, 14, 104, 34);
     for (int i = 0; i < 4; ++i) tabs[i]->setBounds(16, 64 + i * 84, 250, 76); buehne.setBounds(276, 64, 908, 328);
     auto knopf = [&](const String& id) -> juce::Component* { for (auto* k : klein) if (k->id == id) return k; for (auto* a : wahl) if (a->id == id) return a; return nullptr; };
@@ -217,9 +240,16 @@ void ScopeEditor::setzeEngine(int e) {
     if (e == engine) return; engine = e; stil.engine = e; gross.clear();
     for (int i = 0; i < 6; ++i) { auto* k = gross.add(new Knopf(p, stil, engineRegler[e][i].id, true)); k->hilfe = [this](const String& s) { hilfeText = s; }; k->setBounds(24 + i * 116, 412, 112, 108); f.addAndMakeVisible(k); }
     for (auto* b : {&frost, &altern, &neu}) b->setVisible(e == 1); sample.setVisible(e == 2); for (auto* a : wahl) if (a->id.startsWith("obj")) a->setVisible(e == 2);
-    tasten.setColour(juce::MidiKeyboardComponent::keyDownOverlayColourId, farben(e).akzent); tasten.setColour(juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, farben(e).akzent.withAlpha(.35f)); f.repaint();
+    ansicht(); tasten.setColour(juce::MidiKeyboardComponent::keyDownOverlayColourId, farben(e).akzent); tasten.setColour(juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, farben(e).akzent.withAlpha(.35f)); f.repaint();
+}
+void ScopeEditor::ansicht() {
+    const bool pf = p.profi; einfach.setToggleState(!pf, juce::dontSendNotification); profi.setToggleState(pf, juce::dontSendNotification);
+    for (auto* k : klein) k->setVisible(pf || k->id == "laut"); for (auto* k : gross) k->setVisible(pf); for (auto* k : makro) k->setVisible(!pf); presetFeld.setVisible(!pf);
+    for (auto* a : wahl) a->setVisible(a->id.startsWith("obj") ? engine == 2 : pf); f.repaint();
 }
 void ScopeEditor::aktualisiere(float dt) {
+    if (einfach.getToggleState() == p.profi) ansicht();
+    if (presetFeld.bekannt != p.presetNr) { presetFeld.bekannt = p.presetNr; presetFeld.art = presets[p.presetNr].art; presetFeld.repaint(); }
     setzeEngine(int(p.apvts.getRawParameterValue("engine")->load() + .5f)); buehne.takt(engine, dt); const auto n = p.holePreset(); if (preset.getButtonText() != n) preset.setButtonText(n);
     for (auto* a : wahl) if (a->id.startsWith("obj")) { const auto o = p.holeObjekt(); const String t = o.isEmpty() ? String("Eigenes") : o; if (a->c.getItemText(5) != t) { const int s = a->c.getSelectedId(); a->c.changeItemText(6, t); if (s == 6) a->c.setText(t, juce::dontSendNotification); } }
     pl = p.synth.pegelL.load(); pr = p.synth.pegelR.load(); f.repaint(880, 0, 230, 60); f.repaint(16, 394, 720, 10); if (p.meldung.isNotEmpty()) { letzteMeldung = p.meldung; p.meldung = {}; meldungRest = 7; } meldungRest -= dt; const String h = hilfeText.isNotEmpty() ? hilfeText : meldungRest > 0 ? letzteMeldung : String(); if (buehne.hinweis != h) { buehne.hinweis = h; f.repaint(); }
@@ -228,6 +258,10 @@ void ScopeEditor::male(Graphics& g) {
     g.fillAll(cGrund); const auto& fa = farben(engine);
     g.setColour(cText); g.setFont(stil.gross(25)); g.drawText("Scope Synth", 18, 12, 260, 38, Justification::centredLeft);
     for (int i = 0; i < 2; ++i) { const auto r = juce::Rectangle<float>(900, 24.f + 9.f * float(i), 200, 5); g.setColour(cRille); g.fillRoundedRectangle(r, 2.5f); const float db = 20 * std::log10(std::max(1e-4f, i ? pr : pl)), t = klemm((db + 54) / 54, 0, 1); if (t > .01f) { g.setColour(db > -2 ? Colour(0xffff6b5e) : fa.akzent); g.fillRoundedRectangle(r.withWidth(200 * t), 2.5f); } }
+    if (!p.profi) { // fuenf Regler in Alltagssprache
+        g.setColour(cFlaeche); g.fillRoundedRectangle(16, 404, 1168, 130, 8); const char* w[][2] = {{"vertraut", "fremd"}, {"dunkel", "hell"}, {"kurz", "lang"}, {"ruhig", "lebendig"}, {"trocken", "weit"}}; g.setFont(stil.text(15.5f)); g.setColour(cLeise);
+        for (int i = 0; i < 5; ++i) { const int x = 16 + i * 1168 / 5, b = 1168 / 5; g.drawText(U(w[i][0]), x + 4, 478, 70, 22, Justification::centredRight); g.drawText(U(w[i][1]), x + b - 74, 478, 70, 22, Justification::centredLeft); }
+        return; }
     g.setColour(cFlaeche); g.fillRoundedRectangle(16, 404, 710, 122, 8);
     for (auto& r : gruppen) { g.setColour(cFlaeche); g.fillRoundedRectangle(r.r.toFloat(), 8); g.setColour(fa.akzent); g.setFont(stil.text(15, true)); g.drawText(r.name, r.r.withHeight(26).withTrimmedLeft(12).withTrimmedTop(4), Justification::centredLeft); }
 }
@@ -240,7 +274,7 @@ static juce::File ordner() { return juce::File::getSpecialLocation(juce::File::u
 #endif
     .getChildFile("SQNZ Music").getChildFile("Scope Synth").getChildFile("Presets"); }
 void ScopeEditor::presetMenue() {
-    juce::PopupMenu m; for (int e = 0; e < 4; ++e) { juce::PopupMenu u; for (int i = 0; i < kPresets; ++i) if (presets[i].engine == e) u.addItem(i + 1, U(presets[i].name), true, i == p.presetNr && p.holePreset() == U(presets[i].name)); m.addSubMenu(engineNamen()[e], u); }
+    juce::PopupMenu m; for (int e = 0; e < kKategorien; ++e) { juce::PopupMenu u; for (int i = 0; i < kPresets; ++i) if (presets[i].art == e) u.addItem(i + 1, U(presets[i].name), true, i == p.presetNr && p.holePreset() == U(presets[i].name)); m.addSubMenu(U(kategorieNamen[e]), u); }
     auto da = ordner().findChildFiles(juce::File::findFiles, false, "*.scope"); da.sort(); m.addSeparator(); if (da.isEmpty()) m.addItem(999, U("Noch keine eigenen Klänge"), false); else { juce::PopupMenu u; for (int i = 0; i < da.size(); ++i) u.addItem(1000 + i, da[i].getFileNameWithoutExtension()); m.addSubMenu(U("Eigene Klänge"), u); } m.addItem(998, U("Klang aus Datei laden …"));
     m.setLookAndFeel(&stil); juce::Component::SafePointer<ScopeEditor> s(this);
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(preset), [s, da](int r) { if (!s || r == 0) return; auto lade = [s](const juce::File& d) { if (auto x = juce::parseXML(d)) { const float b = s->p.fensterBreite; s->p.ausXml(*x); s->p.fensterBreite = b; s->p.benenne(d.getFileNameWithoutExtension()); } };
