@@ -2,6 +2,7 @@
 #pragma once
 #include "GeometrieTabelle.h"
 #include "Modell.h"
+#include "StimmTabelle.h"
 #include <cstring>
 
 namespace scope {
@@ -36,6 +37,31 @@ inline float gleit(float x) { return x <= 0 ? 0.f : .01f + 2.f * x * x; }
 inline float delayTeil(int i) { constexpr float t[] = {.125f, .25f, 1 / 3.f, .375f, .5f, .75f, 1.f, 1.5f, 2.f}; return t[std::max(0, std::min(8, i))]; } // in Viertelnoten
 }
 
+// ---------------------------------------------------------------- Vokaltrakt
+// Rohr aus 32 Kammern, Stimmlippen zu, Lippen offen. Seine Eigenfrequenzen sind die Formanten.
+namespace mund {
+using namespace ::mundtab;
+constexpr int nF = 8, nT = 129;
+inline float flaeche(float vokal, float x) {      // vokal 0..1: U O A E I
+    const float v = klemm(vokal, 0.f, 1.f) * float(nV - 1); const int i = std::min(nV - 2, int(v)); const float t = v - float(i); float a = 0;
+    for (int k = 0; k < nK; ++k) a += ((1 - t) * ::mundtab::koeff[i][k] + t * ::mundtab::koeff[i + 1][k]) * std::cos(float(k + 1) * kPi * x);
+    return std::exp(a);
+}
+struct Tabelle {
+    float f[nT][nF];
+    Tabelle() { for (int j = 0; j < nT; ++j) {
+        double A[nR], d[nR], e2[nR]{}; const double dx = double(laenge) / nR, c2 = double(schall) * schall / (4 * 9.8696044010894);
+        for (int i = 0; i < nR; ++i) A[i] = double(flaeche(float(j) / float(nT - 1), (float(i) + .5f) / float(nR)));
+        for (int i = 0; i < nR; ++i) { const double l = i ? (A[i - 1] + A[i]) / 2 : 0, r = i < nR - 1 ? (A[i] + A[i + 1]) / 2 : 2 * A[i]; d[i] = (l + r) / (A[i] * dx * dx); if (i) e2[i] = l * l / (A[i - 1] * A[i] * dx * dx * dx * dx); }
+        for (int m = 0; m < nF; ++m) { double lo = 0, hi = 16000.0 * 16000.0 / c2; // Sturm-Bisektion der symmetrischen Dreibandmatrix
+            for (int it = 0; it < 46; ++it) { const double x = .5 * (lo + hi); int unter = 0; double q = 1; for (int i = 0; i < nR; ++i) { q = d[i] - x - (i ? e2[i] / (q == 0 ? 1e-30 : q) : 0); if (q < 0) ++unter; } (unter > m ? hi : lo) = x; }
+            f[j][m] = float(std::sqrt(.5 * (lo + hi) * c2)); } } }
+    float hol(float vokal, int m) const { const float v = klemm(vokal, 0.f, 1.f) * float(nT - 1); const int i = std::min(nT - 2, int(v)); return f[i][m] + (v - float(i)) * (f[i + 1][m] - f[i][m]); }
+};
+inline const Tabelle& tabelle() { static const Tabelle t; return t; }
+inline float groesse(float x) { return std::pow(2.f, 1.5f * x); }  // 1 = Mensch, 2.8 = Riese, 0.35 = Insekt
+}
+
 struct alignas(32) Bank {        // Moden als parallele Felder, damit der Compiler vektorisieren kann
     float q[kModen], p[kModen], K[kModen], d[kModen], we[kModen], wl[kModen], wr[kModen], g[kModen], ia[kModen];
 };
@@ -56,6 +82,10 @@ struct Stimme {
     int N = 0; float zeile = 0, streck = 1, sig1 = 0, dK = 1, dc = 0, dc2 = 0;
     // Objekt
     ObjektModell const* oa = nullptr; ObjektModell const* ob = nullptr; double restPos = 0; bool restAn = false;
+    // Gesang
+    static constexpr int kSaenger = 5;
+    float gp[kSaenger]{}, gInc[kSaenger]{}, gDrift[kSaenger]{}, gZiel[kSaenger]{}, gPegel[kSaenger]{}, gPan[kSaenger]{}, fy1[2][mund::nF]{}, fy2[2][mund::nF]{}, fA[2][mund::nF]{}, fB[2][mund::nF]{}, fC[2][mund::nF]{};
+    float vokal = .5f, wesen = 0, oq = .6f, tiltK = .5f, tilt[2]{}, tilt2[2]{}, hauch = 0, koerperAnteil = 0, stimmNorm = 1, bankNorm = 0, offenheit = 0;
     // Ausgang
     float ic1l = 0, ic2l = 0, ic1r = 0, ic2r = 0, fg = 1, fk = 1, fa1 = 0, fa2 = 0, fa3 = 0; bool offen = true;
     float pegel = 1, pegelZiel = 1, envA = 0, envD = 0, envR = 0, envS = 1, laut = 0;
@@ -71,7 +101,7 @@ struct Stimme {
             engine = w.engine; std::memset(static_cast<void*>(&b), 0, sizeof b);
             for (int i = 0; i < kMaxKette + 2; ++i) u[i] = v[i] = ep[i] = arbeit[i] = kf[i] = kz[i] = 0;
             ton = w.gleiten > 0 ? vonTon : zielTon; env = 0; takt = 0; sAlt = eAlt = 0; dc = dc2 = 0; umlauf = 0; N = 0; rissAn = false; rissUhr = 0;
-            ic1l = ic2l = ic1r = ic2r = 0; nz = 0; haar = 0; laut = 0; bildUhr = 0; frisch = true;
+            ic1l = ic2l = ic1r = ic2r = 0; std::memset(fy1, 0, sizeof fy1); std::memset(fy2, 0, sizeof fy2); tilt[0] = tilt[1] = tilt2[0] = tilt2[1] = 0; nz = 0; haar = 0; laut = 0; bildUhr = 0; frisch = true;
         }
         oa = a; ob = bb;
         z.s = 0xA341316Cu ^ (t * 2654435761u) ^ uint32_t(nt * 7919); if (!z.s) z.s = 1;
@@ -103,7 +133,8 @@ struct Stimme {
         case Zeitkristall: kristall(r, w, sg, dunkel); break;
         case Gedaechtnis: kette(r, w, sg, dunkel, sofort); break;
         case Objekt: koerper(r, w, sg, dunkel); break;
-        default: raum(r, w, sg, dunkel, dt); break;
+        case Geometrie: raum(r, w, sg, dunkel, dt); break;
+        default: gesang(r, w, sg, dunkel, dt, sofort && frisch); break;
         }
         const float c = wert::cutoff(klemm(w.cut + w.filtHuelle * env, 0.f, 1.f));
         offen = w.cut >= .999f && w.filtHuelle == 0 && w.reso < .001f;
@@ -248,6 +279,45 @@ struct Stimme {
         norm = .8f / std::sqrt(std::max(.05f, e)); energieMass();
     }
 
+    // Engine 5: Stimmlippen (KLGLOTT-Puls) treiben einen Vokaltrakt, dessen Resonanzen aus der Rohrform berechnet sind.
+    // An Stelle der Stimmlippen kann auch ein Koerper aus der Objekt-Engine schwingen: dann spricht der Gong.
+    void gesang(const float* r, const Werte& w, float sg, float dunkel, float dt, bool neu) {
+        vokal = r[0]; wesen = r[1]; const float press = r[2], chor = r[4]; hauch = r[3] * r[3]; koerperAnteil = r[5];
+        const auto& T = mund::tabelle(); const float gr = 1.f / mund::groesse(wesen);
+        oq = .86f - .52f * press; const float fT = std::min(.4f * fs, expo(klemm(.55f * w.hell + .45f * press, 0.f, 1.f), 350.f, 9000.f)); tiltK = 1.f - std::exp(-2 * kPi * fT / fs);
+        constexpr float versatz[kSaenger] = {0, -.14f, .12f, -.24f, .22f}, pan[kSaenger] = {0, -.8f, .8f, .45f, -.45f}; float s2 = 0;
+        for (int j = 0; j < kSaenger; ++j) {
+            if (neu) { gp[j] = j ? z.uni() : 0.f; gDrift[j] = gZiel[j] = 0; } if (z.uni() < dt * 5.f) gZiel[j] = z.bi();
+            gDrift[j] += dt * 9.f * (gZiel[j] - gDrift[j]);       // kein Mensch haelt einen Ton ganz still
+            gInc[j] = std::min(.45f, f0 / fs * std::pow(2.f, (versatz[j] * chor + gDrift[j] * (.03f + .16f * chor)) / 12.f)); gPegel[j] = j ? std::min(1.f, 1.6f * chor) : 1.f; gPan[j] = pan[j] * chor; s2 += gPegel[j] * gPegel[j]; }
+        for (float& g : gPegel) g /= std::sqrt(s2);
+        float F[mund::nF]; for (int m = 0; m < mund::nF; ++m) F[m] = T.hol(vokal, m) * gr;
+        // Singt jemand hoeher als sein erster Formant, oeffnet er den Mund und zieht ihn mit
+        F[0] = std::max(F[0], .97f * f0); F[1] = std::max(F[1], 1.15f * F[0]); for (int m = 2; m < mund::nF; ++m) F[m] = std::max(F[m], 1.05f * F[m - 1]);
+        float Bw[mund::nF]; for (int m = 0; m < mund::nF; ++m) { const float fh = F[m] / gr / 1000.f; Bw[m] = std::max(30.f, (58.f + 22.f * fh + 13.f * fh * fh) * gr); }
+        for (int c = 0; c < 2; ++c) { const float ver = 1.f + (c ? .028f : -.028f) * chor; for (int m = 0; m < mund::nF; ++m) { const float f = F[m] * ver;
+            if (f > .46f * fs) { fA[c][m] = 1; fB[c][m] = fC[c][m] = 0; continue; } const float R = std::exp(-kPi * std::min(Bw[m], .2f * fs) / fs); fC[c][m] = -R * R; fB[c][m] = 2 * R * std::cos(2 * kPi * f / fs); fA[c][m] = 1 - fB[c][m] - fC[c][m]; } }
+        // Lautheit angleichen: Pegel der ersten Teiltoene hinter Quelle und Formanten
+        float e = 1e-6f; for (int h = 1; h <= 20; ++h) { const float f = f0 * float(h); if (f > .45f * fs) break; float g = 1.f / (float(h) * (1 + (f / fT) * (f / fT))); for (int m = 0; m < 5; ++m) { const float a = F[m] * F[m], q = a - f * f; g *= a / std::sqrt(q * q + Bw[m] * f * Bw[m] * f); } e += g * g; }
+        const float zn = .30f / std::sqrt(e); stimmNorm = neu ? zn : stimmNorm + .12f * (zn - stimmNorm);
+        if (koerperAnteil > .001f) { const float glatt[6]{}; koerper(glatt, w, sg, dunkel); bankNorm = norm * 1.4f; } else n = 0;
+        norm = 1.f; spann = 0;
+    }
+    void schrittGesang(float kraft, float ext, float& L, float& R) {
+        float q[2]{}; const float ton = (1 - koerperAnteil) * (1.f - .9f * hauch); float auf = 0;
+        for (int j = 0; j < kSaenger; ++j) {
+            if (gPegel[j] < 1e-4f) continue; gp[j] += gInc[j]; if (gp[j] >= 1) gp[j] -= 1; const float t = gp[j]; float g = 0;
+            if (t < oq) { const float x = t / oq; g = 2 * x - 3 * x * x; if (!j) auf = 6.75f * x * x * (1 - x); }
+            const float d = (t - oq) / gInc[j]; if (d > -1 && d < 0) g += .5f * (1 + d) * (1 + d); else if (d >= 0 && d < 1) g -= .5f * (1 - d) * (1 - d); // PolyBLEP am Verschluss
+            g *= gPegel[j]; q[0] += g * (1 - gPan[j]); q[1] += g * (1 + gPan[j]);
+        }
+        offenheit = auf; float bl = 0, br = 0; if (n > 0) { schrittBank(kraft, bl, br); bl *= bankNorm * koerperAnteil; br *= bankNorm * koerperAnteil; }
+        const float luft = z.bi() * (hauch * (.10f + .32f * auf) * (1 - koerperAnteil)) + kraft * .9f + ext;
+        const float roh_[2] = {q[0] * ton + bl, q[1] * ton + br};
+        for (int c = 0; c < 2; ++c) { tilt[c] += tiltK * (roh_[c] - tilt[c]); tilt2[c] += tiltK * (tilt[c] - tilt2[c]); float x = (tilt2[c] + luft) * stimmNorm;
+            for (int m = 0; m < mund::nF; ++m) { const float y = fA[c][m] * x + fB[c][m] * fy1[c][m] + fC[c][m] * fy2[c][m]; fy2[c][m] = fy1[c][m]; fy1[c][m] = y; x = y; } (c ? R : L) = x; }
+    }
+
     // ------------------------------------------------------------ Klang
     void rechne(float* L, float* R, const float* ext, int anz, float restPegel) {
         float bowM = 1e-3f;
@@ -261,7 +331,8 @@ struct Stimme {
             kraft += stoss;
             if (rauschen > 0) { nz += nzK * (z.bi() * 1.732f - nz); if (gehalten) kraft += rauschen * nz; }
             if (engine == Zeitkristall) kraft += z.bi() * 2e-5f;          // Keim, aus dem der Kristall waechst
-            if (ext && extern_ > 0) kraft += ext[t] * extern_ * .25f;
+            const float einl = engine == Gesang && ext ? ext[t] * extern_ * 1.5f : 0.f;   // Talkbox: die Spur geht direkt in den Mund
+            if (ext && extern_ > 0 && engine != Gesang) kraft += ext[t] * extern_ * .25f;
             float rest = 0;
             if (restAn) {
                 const ObjektModell& o = *oa; const int i = int(restPos);
@@ -270,6 +341,7 @@ struct Stimme {
             }
             float l = 0, r = 0;
             if (engine == Gedaechtnis) schrittKette(kraft, bogenOrt, l, r);
+            else if (engine == Gesang) schrittGesang(kraft, einl, l, r);
             else schrittBank(kraft, l, r);
             l = (l + rest) * norm; r = (r + rest) * norm;
             if (!offen) {
@@ -283,7 +355,7 @@ struct Stimme {
             laut += .0006f * (std::abs(l) + std::abs(r) - laut);
             L[t] += l; R[t] += r;
         }
-        if (!(std::abs(laut) < 1e4f)) { std::memset(static_cast<void*>(&b), 0, sizeof b); for (auto& x : u) x = 0; for (auto& x : v) x = 0; laut = 0; zustand = Aus; }
+        if (!(std::abs(laut) < 1e4f)) { std::memset(static_cast<void*>(&b), 0, sizeof b); for (auto& x : u) x = 0; for (auto& x : v) x = 0; std::memset(fy1, 0, sizeof fy1); std::memset(fy2, 0, sizeof fy2); laut = 0; zustand = Aus; }
         if ((zustand != An && env < 1e-4f) || (zustand == Aus_kling && laut < 2e-6f && hitPos >= hitLen)) zustand = Aus;
     }
 
@@ -353,6 +425,7 @@ struct Stimme {
         Bild* z_ = bp ? bp->neu() : nullptr; if (!z_) return; Bild& o = *z_;
         o.engine = engine; o.note = float(note); o.takt = takt; o.hub = rissAn ? 1.f : 0.f;
         if (engine == Gedaechtnis) { o.n = kModen; for (int i = 0; i < kModen; ++i) { const float x = float(i) / float(kModen - 1) * float(N); const int k = std::min(N - 1, int(x)); o.q[i] = (u[k] + (x - float(k)) * (u[k + 1] - u[k])) * env; o.x[i] = 0; } }
+        else if (engine == Gesang) { o.n = mund::nR; o.takt = offenheit; o.hub = wesen; for (int i = 0; i < mund::nR; ++i) o.q[i] = mund::flaeche(vokal, (float(i) + .5f) / float(mund::nR)); o.x[0] = laut; o.x[1] = vokal; o.x[2] = wesen; }
         else { o.n = n; for (int i = 0; i < n; ++i) { const float s = std::sqrt(b.K[i]); o.q[i] = b.q[i] * s * (engine == Objekt ? b.wl[i] : 1.f) * env; o.x[i] = std::sqrt(b.q[i] * b.q[i] * b.K[i] + b.p[i] * b.p[i]) * (engine == Objekt ? .5f * (b.wl[i] + b.wr[i]) : 1.f) * env; } }
         bp->ab();
     }
@@ -383,7 +456,7 @@ struct Synth {
     int stapel[128]{}, stapelN = 0;                  // gehaltene Tasten fuer den Mono-Modus
     float hpxl = 0, hpyl = 0, hpxr = 0, hpyr = 0;
 
-    Synth() { for (int i = 0; i < kObjekte; ++i) werksobjekt(objekt[i], std::min(i, 4)); for (auto& s : st) { s.mat = &material; s.bp = &bild; } }
+    Synth() { mund::tabelle(); for (int i = 0; i < kObjekte; ++i) werksobjekt(objekt[i], std::min(i, 4)); for (auto& s : st) { s.mat = &material; s.bp = &bild; } }
     void bereit(float f) { fs = f; for (auto& s : st) { s.fs = f; s.zustand = Stimme::Aus; } hall.bereit(f); dl.assign(size_t(f * 4.2f) + 8, 0.f); dr = dl; dpos = 0; dzeit = 0; rest = 0; stapelN = 0; std::memset(unten, 0, sizeof unten); std::memset(pedalNote, 0, sizeof pedalNote); }
 
     void an(int nt, float v) {
@@ -414,7 +487,7 @@ struct Synth {
 
     void ziel(int zi, float m) {
         float* r = w.r[w.engine];
-        const bool bi[4][6] = {{0, 0, 0, 0, 0, 1}, {0, 0, 0, 0, 0, 0}, {1, 1, 1, 0, 0, 0}, {0, 1, 0, 0, 0, 0}};
+        const bool bi[kEngines][6] = {{0, 0, 0, 0, 0, 1}, {0, 0, 0, 0, 0, 0}, {1, 1, 1, 0, 0, 0}, {0, 1, 0, 0, 0, 0}, {0, 1, 0, 0, 0, 0}};
         if (zi >= 1 && zi <= 6) r[zi - 1] = klemm(r[zi - 1] + m * (bi[w.engine][zi - 1] ? 1.f : .5f), bi[w.engine][zi - 1] ? -1.f : 0.f, 1.f);
         else if (zi == 7) w.ort = klemm(w.ort + .5f * m, 0.f, 1.f); else if (zi == 8) w.abkling = klemm(w.abkling + .5f * m, 0.f, 1.f);
         else if (zi == 9) w.cut = klemm(w.cut + .5f * m, 0.f, 1.f); else if (zi == 10) tonPlus += 12.f * m * std::abs(m); else if (zi == 11) lautPlus *= klemm(1.f + m, 0.f, 2.f);
@@ -430,6 +503,7 @@ struct Synth {
         case Zeitkristall: zu(r[2], 0, ve); zu(r[3], .1f, .5f * ve); zu(r[0], .6f, .6f * ve); r[4] = ve > .6f ? 0.f : r[4] * (1 - ve); zu(r[2], .78f, .8f * fr); zu(r[4], .56f, fr); zu(r[5], r[5] < 0 ? -.2917f : .2917f, fr); break;
         case Gedaechtnis: zu(r[0], .95f, ve); zu(r[3], 0, ve); zu(r[4], 0, ve); w.matAnteil = 1 - ve; zu(r[0], .25f, .8f * fr); zu(r[3], .9f, fr); zu(r[4], .65f, fr); break;
         case Objekt: w.objHarm = ve; zu(r[2], 0, ve); zu(r[2], r[2] < 0 ? -.75f : .75f, fr); zu(r[4], .7f, fr); break;
+        case Gesang: zu(r[1], 0, ve); zu(r[5], 0, ve); zu(r[1], r[1] < 0 ? -.9f : .85f, fr); zu(r[5], .5f, fr); break;
         default: zu(r[3], 1, ve); zu(r[5], 0, ve); zu(r[3], 0, fr); zu(r[0], .85f, .7f * fr); zu(r[1], -.8f, fr); zu(r[4], .5f, fr); break;
         }
         plus(w.hell, .45f * w.farbe); plus(w.haerte, .3f * w.farbe); if (w.farbe < 0) plus(w.cut, .42f * w.farbe);
@@ -438,11 +512,11 @@ struct Synth {
         const float tempo[3] = {.21f, .34f, 5.2f}; for (int i = 0; i < 3; ++i) { if (vor) schwing[i] += tempo[i] * float(kTakt) / fs; if (schwing[i] >= 1) schwing[i] -= 1; }
         if (const float b = w.bewegung; b > 0) {
             const float s1 = b * std::sin(2 * kPi * schwing[0]), s2 = b * std::sin(2 * kPi * schwing[1]); plus(w.ort, .28f * s1); tonPlus += .14f * b * std::sin(2 * kPi * schwing[2]);
-            switch (w.engine) { case Zeitkristall: plus(r[1], .28f * s2); break; case Gedaechtnis: plus(w.hell, .25f * s2); break; case Objekt: plus(r[2], .16f * s2 * (1 - ve), -1.f); plus(r[0], .4f * s1, -1.f); break; default: plus(r[1], .5f * s2, -1.f); plus(r[2], .35f * b); break; }
+            switch (w.engine) { case Gesang: plus(r[0], .32f * s2); break; case Zeitkristall: plus(r[1], .28f * s2); break; case Gedaechtnis: plus(w.hell, .25f * s2); break; case Objekt: plus(r[2], .16f * s2 * (1 - ve), -1.f); plus(r[0], .4f * s1, -1.f); break; default: plus(r[1], .5f * s2, -1.f); plus(r[2], .35f * b); break; }
         }
     }
     void takten(bool vor = true) {        // vor=false: nur Werte uebernehmen, Zeit steht
-        w = roh; w.engine = std::max(0, std::min(3, w.engine)); tonPlus = bend * roh.bend; lautPlus = std::pow(10.f, roh.trim * 1.5f); makros(vor); // trim: +-30 dB
+        w = roh; w.engine = std::max(0, std::min(int(kEngines) - 1, w.engine)); tonPlus = bend * roh.bend; lautPlus = std::pow(10.f, roh.trim * 1.5f); makros(vor); // trim: +-30 dB
         for (int i = 0; i < 2; ++i) {
             const auto& l = roh.lfo[i]; if (vor) lfoPhase[i] += wert::lfo(l.tempo) * float(kTakt) / fs;
             if (lfoPhase[i] >= 1) { lfoPhase[i] -= std::floor(lfoPhase[i]); lfoAlt[i] = lfoSprung[i]; lfoSprung[i] = z.bi(); }

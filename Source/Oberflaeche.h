@@ -48,10 +48,10 @@ struct Buehne : juce::Component, juce::FileDragAndDropTarget {
     void filesDropped(const juce::StringArray&, int, int) override;
     juce::String hinweis;
 private:
-    void malZeit(juce::Graphics&); void malMaterial(juce::Graphics&); void malObjekt(juce::Graphics&); void malRaum(juce::Graphics&); void griff(juce::Graphics&);
+    void malZeit(juce::Graphics&); void malMaterial(juce::Graphics&); void malObjekt(juce::Graphics&); void malRaum(juce::Graphics&); void malStimme(juce::Graphics&); void griff(juce::Graphics&);
     void wirke(const juce::MouseEvent&); std::pair<const char*, const char*> achsen() const; void zeile(const scope::Bild&);
     float wertVon(const char* id) const;
-    ScopeProcessor& p; Stil& stil; int engine = 0; scope::Bild b; juce::Image zeit, karte; int zeitPos = 0; float stille = 1, dreh = 0; bool zieht = false, malt = false; juce::Point<float> maus{-1, -1}; float glatt[scope::kModen]{};
+    ScopeProcessor& p; Stil& stil; int engine = 0; scope::Bild b; juce::Image zeit, karte; int zeitPos = 0; float stille = 1, dreh = 0, uhr = 0; bool zieht = false, malt = false; juce::Point<float> maus{-1, -1}; float glatt[scope::kModen]{};
     std::vector<float> sinTab;
 };
 

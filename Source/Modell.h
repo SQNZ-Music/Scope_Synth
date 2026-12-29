@@ -15,7 +15,7 @@ constexpr int kMaxKette = 168;   // Massen je Stimme (Gedaechtnis)
 constexpr int kZeilen = 64, kSpalten = 64; // Material-Landkarte: Tonhoehe x Ort
 constexpr int kObjModen = 64, kObjekte = 6, kRestLen = 16384;
 
-enum Engine { Zeitkristall, Gedaechtnis, Objekt, Geometrie };
+enum Engine { Zeitkristall, Gedaechtnis, Objekt, Geometrie, Gesang, kEngines };
 
 inline float klemm(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
 
@@ -30,7 +30,7 @@ struct Zufall {
 struct Werte {
     int engine = 0, objA = 0, objB = 1;
     bool frost = false;
-    float r[4][6]{};                       // sechs Regler je Engine
+    float r[kEngines][6]{};                       // sechs Regler je Engine
     float schlag = .8f, haerte = .5f, rauschen = 0, strich = 0, extern_ = 0, ort = .2f;
     float abkling = .5f, hell = .6f;
     float a = 0, d = .5f, s = 1, rel = .4f;

@@ -30,7 +30,7 @@ static float cent(float f, float z) { return 1200 * std::log2(std::max(1e-3f, f)
 static void wav(const char* n, const Ton& t, float fs) { FILE* f = std::fopen(n, "wb"); if (!f) return; const uint32_t d = uint32_t(t.l.size() * 4), sr = uint32_t(fs), br = sr * 4, x = 36 + d, s16 = 16; const uint16_t e = 1, c = 2, ba = 4, bi = 16; std::fwrite("RIFF", 1, 4, f); std::fwrite(&x, 4, 1, f); std::fwrite("WAVEfmt ", 1, 8, f); std::fwrite(&s16, 4, 1, f); std::fwrite(&e, 2, 1, f); std::fwrite(&c, 2, 1, f); std::fwrite(&sr, 4, 1, f); std::fwrite(&br, 4, 1, f); std::fwrite(&ba, 2, 1, f); std::fwrite(&bi, 2, 1, f); std::fwrite("data", 1, 4, f); std::fwrite(&d, 4, 1, f); for (size_t i = 0; i < t.l.size(); ++i) for (float v : {t.l[i], t.r[i]}) { const int16_t q = int16_t(klemm(v, -1.f, 1.f) * 32767); std::fwrite(&q, 2, 1, f); } std::fclose(f); }
 static Werte grund(int e) {
     Werte w; w.engine = e; w.rel = .3f;
-    const float r[4][6] = {{.6f, .3f, 0, .2f, 0, 0}, {.9f, 0, 0, 0, 0, .3f}, {0, 0, 0, 0, 0, .3f}, {.17f, 0, 0, 0, 0, 0}};
+    const float r[5][6] = {{.6f, .3f, 0, .2f, 0, 0}, {.9f, 0, 0, 0, 0, .3f}, {0, 0, 0, 0, 0, .3f}, {.17f, 0, 0, 0, 0, 0}, {.5f, 0, .5f, 0, 0, 0}};
     std::memcpy(w.r, r, sizeof r); return w;
 }
 int main(int argc, char** argv) {
@@ -39,11 +39,11 @@ int main(int argc, char** argv) {
 #endif
     const std::string wavs = argc > 1 ? argv[1] : "";
     auto S = [](float fs = 48000) { auto s = std::make_unique<Synth>(); s->bereit(fs); return s; };
-    const char* namen[] = {"Zeitkristall", "Gedaechtnis", "Objekt", "Geometrie"};
+    const char* namen[] = {"Zeitkristall", "Gedaechtnis", "Objekt", "Geometrie", "Stimme"};
     std::printf("-- Stimmung\n");
-    for (float fs : {44100.f, 48000.f, 96000.f}) for (int e = 0; e < 4; ++e) {
+    for (float fs : {44100.f, 48000.f, 96000.f}) for (int e = 0; e < 5; ++e) {
         float mx = 0; for (int nt : {33, 45, 57, 69, 81}) { auto s = S(fs); s->roh = grund(e); s->roh.abkling = .75f; const auto t = spiele(*s, {nt}, 2.5f, 2.6f); const float z = 440 * std::pow(2.f, float(nt - 69) / 12.f); const float c = cent(linie(t.l, .6f, fs, z * .94f, z * 1.06f), z); mx = std::max(mx, std::abs(c)); }
-        PRUEF(mx < 4.f, "%s bei %.0f Hz: groesste Abweichung %.2f Cent", namen[e], double(fs), double(mx));
+        PRUEF(mx < (e == 4 ? 9.f : 4.f), "%s bei %.0f Hz: groesste Abweichung %.2f Cent", namen[e], double(fs), double(mx));
     }
     std::printf("-- Zeitkristall\n");
     { // Aus reinem Keimrauschen (kein Anschlag) muss ein Ton bei der halben Taktfrequenz wachsen
@@ -85,14 +85,19 @@ int main(int argc, char** argv) {
         PRUEF(std::abs(f1 - 2) < .01f, "1D: 2. Teilton %.3f (Saite 2.000)", double(f1)); PRUEF(std::abs(f2 - 1.5933f) < .01f, "2D: 2. Teilton %.4f (Trommel 1.5933)", double(f2));
     }
     { // Verhaeltnis Ausklang zu Anfang darf mit Spannung kaum groesser sein als ohne
-      float mx = 0; for (int o = 0; o < 5; ++o) for (int e = 2; e < 4; ++e) { float v[2]; for (int k = 0; k < 2; ++k) { auto s = S(); s->roh = grund(e); s->roh.objA = o; s->roh.r[e][4] = float(k); s->roh.schlag = 1; auto t = spiele(*s, {40, 52}, 3.f, 3.1f, 1); v[k] = rms(t.l, 2.4f, 3.f, 48000) / rms(t.l, .02f, .4f, 48000); } if (argc > 2) std::printf("       %d %d: %.4f %.4f\n", o, e, double(v[0]), double(v[1])); mx = std::max(mx, (v[1] + 1e-3f) / (v[0] + 1e-3f)); }
+      float mx = 0; for (int o = 0; o < 5; ++o) for (int e = 2; e < 5; ++e) { float v[2]; for (int k = 0; k < 2; ++k) { auto s = S(); s->roh = grund(e); s->roh.objA = o; s->roh.r[e][4] = float(k); s->roh.schlag = 1; auto t = spiele(*s, {40, 52}, 3.f, 3.1f, 1); v[k] = rms(t.l, 2.4f, 3.f, 48000) / rms(t.l, .02f, .4f, 48000); } if (argc > 2) std::printf("       %d %d: %.4f %.4f\n", o, e, double(v[0]), double(v[1])); mx = std::max(mx, (v[1] + 1e-3f) / (v[0] + 1e-3f)); }
       PRUEF(mx < 1.6f, "volle Spannung pumpt keine Energie ein: Verhaeltnis %.2f", double(mx)); }
+    std::printf("-- Stimme\n");
+    { const auto& T = scope::mund::tabelle(); const float soll[5][2] = {{274, 860}, {355, 800}, {679, 1165}, {345, 1988}, {253, 2130}}; float mx = 0; for (int v = 0; v < 5; ++v) for (int m = 0; m < 2; ++m) mx = std::max(mx, std::abs(T.hol(float(v) / 4, m) / soll[v][m] - 1)); PRUEF(mx < .01f, "Rohrmodell trifft die Vokalformanten auf %.2f %%", double(mx * 100));
+      // Formanten im Klang nachweisen: Fluestern hat keine Teiltoene, die staerkste Stelle ist der Formant
+      for (int v : {0, 2, 4}) for (float gr : {0.f, .5f}) { auto s = S(); s->roh = grund(4); s->roh.schlag = 0; s->roh.r[4][0] = float(v) / 4; s->roh.r[4][3] = 1; s->roh.r[4][1] = gr; auto t = spiele(*s, {36}, 4.f, 4.1f); auto X = spek(t.l, .5f, 48000, 131072); const float sk = 1 / scope::mund::groesse(gr), f1 = soll[v][0] * sk; double bm = 0; float bf = 0; for (float f = f1 * .6f; f < f1 * 1.6f; f += 4) { double e = 0; for (int i = int((f - 25) / 48000 * 131072); i < int((f + 25) / 48000 * 131072); ++i) e += std::norm(X[size_t(i)]); if (e > bm) { bm = e; bf = f; } } PRUEF(std::abs(bf / f1 - 1) < .13f, "%s bei Groesse %.1f: Formant %.0f Hz, erwartet %.0f", v == 0 ? "U" : v == 2 ? "A" : "I", double(scope::mund::groesse(gr)), double(bf), double(f1)); }
+      float lo = 1e9f, hi = 0; for (int nt : {40, 57, 72, 84}) for (int v = 0; v < 5; ++v) { auto s = S(); s->roh = grund(4); s->roh.r[4][0] = float(v) / 4; const float q = rms(spiele(*s, {nt}, 1.f, 1.1f).l, .3f, .9f, 48000); lo = std::min(lo, q); hi = std::max(hi, q); } PRUEF(hi / lo < 2.6f, "Lautheit gleich ueber Vokale und Lagen: Faktor %.2f", double(hi / lo)); }
     std::printf("-- Charakter\n");
     { // "vertraut" muss Teiltoene auf ganzzahlige Verhaeltnisse ziehen
       for (int e : {2, 3}) { float an[2]; for (int k = 0; k < 2; ++k) { auto s = S(); s->roh = grund(e); s->roh.objA = 1; s->roh.ort = .35f; s->roh.abkling = .8f; s->roh.charakter = k ? -1.f : 0.f; auto t = spiele(*s, {57}, 2.f, 2.1f); auto X = spek(t.l, .2f, 48000); double h = 0, g = 0; for (size_t i = 200; i < 12000; ++i) { const float v = float(i) * 48000 / 65536 / 220, n = std::floor(v + .5f); const double q = std::norm(X[i]); g += q; if (n >= 1 && std::abs(v - n) < .03f) h += q; } an[k] = float(h / g); } PRUEF(an[1] > .97f && an[1] >= an[0], "%s: harmonischer Anteil %.2f -> %.2f", namen[e], double(an[0]), double(an[1])); } }
     std::printf("-- Stabilitaet: 400 Zufallsklaenge\n");
     { Zufall z; z.s = 4711; int schlecht = 0, still = 0; float mx = 0; auto s = S();
-      for (int i = 0; i < 400; ++i) { if (i % 40 == 0) s = S(i % 80 ? 44100.f : 96000.f); Werte w; w.engine = i % 4; for (auto& e : w.r) for (auto& v : e) v = z.uni(); for (int k : {0, 1, 2}) w.r[2][k] = z.bi(); w.r[3][1] = z.bi(); w.r[0][5] = z.bi();
+      for (int i = 0; i < 400; ++i) { if (i % 40 == 0) s = S(i % 80 ? 44100.f : 96000.f); Werte w; w.engine = i % 5; w.extern_ = 0; for (auto& e : w.r) for (auto& v : e) v = z.uni(); for (int k : {0, 1, 2}) w.r[2][k] = z.bi(); w.r[3][1] = z.bi(); w.r[4][1] = z.bi(); w.r[0][5] = z.bi();
         w.schlag = z.uni(); w.haerte = z.uni(); w.rauschen = z.uni() * float(i & 1); w.strich = z.uni() * float((i >> 1) & 1); w.ort = z.uni(); w.abkling = z.uni(); w.hell = z.uni(); w.a = z.uni() * .3f; w.d = z.uni(); w.s = z.uni(); w.rel = z.uni() * .7f; w.cut = .3f + .7f * z.uni(); w.reso = z.uni(); w.filtHuelle = z.bi(); w.objA = int(z.uni() * 5.9f); w.objB = int(z.uni() * 5.9f);
         for (auto& l : w.lfo) { l.tempo = z.uni(); l.tiefe = z.bi(); l.ziel = int(z.uni() * 13.9f); l.form = int(z.uni() * 5.9f); } w.drive = z.uni(); w.delay = z.uni(); w.delayFb = z.uni(); w.hall = z.uni(); w.hallGroesse = z.uni(); w.gleiten = z.uni() * float(i % 3 == 0); w.charakter = z.bi(); w.farbe = z.bi(); w.laenge = z.bi(); w.bewegung = z.uni(); w.raum = z.bi(); w.trim = z.bi(); w.stimmen = 1 + int(z.uni() * 15); w.laut = 1;
         s->roh = w; s->bend = z.bi(); if (i % 40 == 7) s->material.altern(uint32_t(i), 1.f);
@@ -100,8 +105,8 @@ int main(int argc, char** argv) {
       { Zufall y; y.s = 99; for (int i = 0; i < 300; ++i) { auto q = S(i & 1 ? 44100.f : 48000.f); q->roh = grund(0); for (int k = 0; k < 4; ++k) q->roh.r[0][k] = y.uni(); q->roh.r[0][0] = .3f + .7f * y.uni(); q->roh.rauschen = y.uni(); q->roh.hell = y.uni(); q->roh.haerte = y.uni(); auto t = spiele(*q, {28 + int(70 * y.uni())}, .8f, .8f); if (rms(t.l, .4f, .8f, 44100) > .75f) ++schlecht; } }
       PRUEF(schlecht == 0, "kein Ausreisser, groesster Pegel %.3f, stumm: %d", double(mx), still); }
     std::printf("-- Rechenzeit (8 Stimmen, 48 kHz)\n");
-    for (int e = 0; e < 4; ++e) { auto s = S(); s->roh = grund(e); s->roh.abkling = 1; s->roh.rauschen = .3f; s->roh.r[1][1] = .5f; s->roh.r[1][0] = .3f; const auto t0 = std::chrono::steady_clock::now(); spiele(*s, {36, 40, 43, 48, 52, 55, 60, 64}, 3.f, 3.f); const double sek = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); PRUEF(sek / 3 < .6, "%s: %.0f %% eines Kerns", namen[e], sek / 3 * 100); }
+    for (int e = 0; e < 5; ++e) { auto s = S(); s->roh = grund(e); s->roh.abkling = 1; s->roh.rauschen = .3f; s->roh.r[1][1] = .5f; s->roh.r[1][0] = .3f; const auto t0 = std::chrono::steady_clock::now(); spiele(*s, {36, 40, 43, 48, 52, 55, 60, 64}, 3.f, 3.f); const double sek = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); PRUEF(sek / 3 < .6, "%s: %.0f %% eines Kerns", namen[e], sek / 3 * 100); }
     std::printf("-- Pegel je Engine\n");
-    for (int e = 0; e < 4; ++e) { auto s = S(); s->roh = grund(e); auto t = spiele(*s, {48, 55, 64}, 1.5f, 2.f); std::printf("       %s: Spitze %.3f RMS %.3f\n", namen[e], double(spitze(t.l)), double(rms(t.l, 0, 1.5f, 48000))); if (!wavs.empty()) wav((wavs + "/" + namen[e] + ".wav").c_str(), t, 48000); }
+    for (int e = 0; e < 5; ++e) { auto s = S(); s->roh = grund(e); auto t = spiele(*s, {48, 55, 64}, 1.5f, 2.f); std::printf("       %s: Spitze %.3f RMS %.3f\n", namen[e], double(spitze(t.l)), double(rms(t.l, 0, 1.5f, 48000))); if (!wavs.empty()) wav((wavs + "/" + namen[e] + ".wav").c_str(), t, 48000); }
     std::printf(fehler ? "\n%d Fehler\n" : "\nAlles in Ordnung\n", fehler); return fehler ? 1 : 0;
 }

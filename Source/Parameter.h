@@ -8,7 +8,7 @@ inline juce::String U(const char* s) { return juce::String::fromUTF8(s); }
 
 struct Regler { const char* id; const char* name; float vorgabe; bool bipolar; const char* hilfe; };
 
-inline const Regler engineRegler[4][6] = {
+inline const Regler engineRegler[kEngines][6] = {
     {{"zeit1", "Tiefe", .6f, false, "Wie stark das Medium im Takt pulsiert. Unterhalb einer Schwelle klingt es nur aus, darüber wächst der Ton von selbst."},
      {"zeit2", "Puls", .3f, false, "Form des Zeittakts. Weich ergibt fast einen Sinus, schmal öffnet höhere Impulslücken und damit Obertöne."},
      {"zeit3", "Dichte", 0.f, false, "Mehr Wellen im Medium. Was nicht zum Takt passt, verklingt, der Rest kristallisiert."},
@@ -32,7 +32,13 @@ inline const Regler engineRegler[4][6] = {
      {"geo3", "Rotation", 0.f, false, "Dreht den Raum. Umlaufende Schwingungen spalten sich und schweben im Stereobild."},
      {"geo4", "Harmonie", 0.f, false, "Zieht die Teiltöne des Raums auf die Naturtonreihe."},
      {"geo5", "Spannung", 0.f, false, "Harte Anschläge spannen den Raum, die Tonhöhe gleitet."},
-     {"geo6", "Raumwelle", 0.f, false, "Eine Welle läuft durch die Krümmung und verbiegt alle Teiltöne."}}};
+     {"geo6", "Raumwelle", 0.f, false, "Eine Welle läuft durch die Krümmung und verbiegt alle Teiltöne."}},
+    {{"stim1", "Vokal", .5f, false, "Formt den Mund stufenlos von U über O, A und E bis I."},
+     {"stim2", "Wesen", 0.f, true, "Links singt ein Insekt, in der Mitte ein Mensch, rechts ein Riese. Die Tonhöhe bleibt gleich."},
+     {"stim3", "Pressung", .4f, false, "Links weich und samtig, rechts gepresst und scharf."},
+     {"stim4", "Hauch", .25f, false, "Luft in der Stimme. Ganz rechts wird sie zum Flüstern."},
+     {"stim5", "Chor", 0.f, false, "Aus einer Stimme werden fünf, jede leicht verschieden."},
+     {"stim6", "Körper", 0.f, false, "Ersetzt die Stimmlippen durch Körper A. So spricht ein Gong oder eine Klangschale."}}};
 
 inline const Regler allgemein[] = {
     {"m_charakter", "Charakter", 0.f, true, "Links klingt es vertraut und stimmig wie ein bekanntes Instrument, rechts fremd und wild. Mitte: wie gespeichert."},
@@ -80,7 +86,7 @@ inline const char* wahlHilfe(const juce::String& id) {
     if (id.endsWith("form")) return "Verlauf der Bewegung.";
     return "";
 }
-inline juce::StringArray engineNamen() { return {"Zeitkristall", U("Gedächtnis"), "Objekt", "Geometrie"}; }
+inline juce::StringArray engineNamen() { return {"Zeitkristall", U("Gedächtnis"), "Objekt", "Geometrie", "Stimme"}; }
 inline juce::StringArray objektNamen() { return {"Klangschale", "Stahlstab", "Holzblock", "Gong", "Weinglas", "Eigenes"}; }
 inline juce::StringArray zielNamen() { return {"Aus", "Regler 1", "Regler 2", "Regler 3", "Regler 4", "Regler 5", "Regler 6", "Ort", "Abklingen", "Cutoff", U("Tonhöhe"), U("Lautstärke"), "Rauschen", "Strich"}; }
 inline juce::StringArray formNamen() { return {"Sinus", "Dreieck", U("Säge"), "Rechteck", "Zufall", "Weicher Zufall"}; }
@@ -92,6 +98,8 @@ inline juce::String zeitText(float s) { return s < 1 ? juce::String(juce::roundT
 inline juce::String text(const juce::String& id, float v) {
     if (id == "trim") return (v > 0 ? "+" : "") + zahl(v * 30, 1) + " dB";
     if (id == "m_charakter" || id == "m_farbe" || id == "m_laenge" || id == "m_raum") { const char* w[4][2] = {{"vertraut", "fremd"}, {"dunkel", "hell"}, {"kurz", "lang"}, {"trocken", "weit"}}; const int k = id == "m_charakter" ? 0 : id == "m_farbe" ? 1 : id == "m_laenge" ? 2 : 3; return std::abs(v) < .005f ? juce::String("wie gespeichert") : juce::String(w[k][v > 0]) + " " + juce::String(juce::roundToInt(std::abs(v) * 100)); }
+    if (id == "stim1") { const char* b[] = {"U", "O", "A", "E", "I"}; const float x = v * 4; const int i = juce::jmin(3, int(x)); const float t = x - float(i); return t < .15f ? juce::String(b[i]) : t > .85f ? juce::String(b[i + 1]) : juce::String(b[i]) + U("→") + b[i + 1]; }
+    if (id == "stim2") return std::abs(v) < .005f ? juce::String("Mensch") : (v < 0 ? "Insekt " : "Riese ") + juce::String(juce::roundToInt(std::abs(v) * 100));
     if (id == "zeit3") return zahl(1 + 3 * v, 2) + U("×");
     if (id == "zeit5") { const float r = wert::risse(v); return r <= 0 ? juce::String("aus") : zahl(r, 1) + " Hz"; }
     if (id == "zeit6") return (v > 0 ? "+" : "") + zahl(v * 24, 1) + " HT";

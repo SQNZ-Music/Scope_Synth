@@ -8,14 +8,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout ScopeProcessor::layout() {
     auto wahl = [](const char* id, const String& n, const juce::StringArray& a, int d) { return std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{id, 1}, n, a, d); };
     auto regler = [](const Regler& r, const String& vor) {
         const String id(r.id);
-        return std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{id, id.startsWith("m_") || id == "trim" ? 2 : 1}, vor + U(r.name), juce::NormalisableRange<float>(r.bipolar ? -1.f : 0.f, 1.f), r.vorgabe,
+        return std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{id, id.startsWith("m_") || id == "trim" ? 2 : id.startsWith("stim") ? 3 : 1}, vor + U(r.name), juce::NormalisableRange<float>(r.bipolar ? -1.f : 0.f, 1.f), r.vorgabe,
             juce::AudioParameterFloatAttributes().withStringFromValueFunction([id](float v, int) { return text(id, v); })
                 // Eingaben sind Prozent des Reglerwegs; Anzeigen mit Einheit lassen sich nicht eindeutig zuruecklesen
                 .withValueFromStringFunction([](const String& t) { return t.replaceCharacter(',', '.').getFloatValue() / 100.f; }));
     };
     l.add(wahl("engine", "Engine", engineNamen(), 0));
     const auto en = engineNamen();
-    for (int e = 0; e < 4; ++e) { auto g = std::make_unique<juce::AudioProcessorParameterGroup>("g" + String(e), en[e], " | "); for (auto& r : engineRegler[e]) g->addChild(regler(r, en[e] + " ")); l.add(std::move(g)); }
+    for (int e = 0; e < kEngines; ++e) { auto g = std::make_unique<juce::AudioProcessorParameterGroup>("g" + String(e), en[e], " | "); for (auto& r : engineRegler[e]) g->addChild(regler(r, en[e] + " ")); l.add(std::move(g)); }
     l.add(wahl("obja", U("Körper A"), objektNamen(), 0), wahl("objb", U("Körper B"), objektNamen(), 1));
     l.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"frost", 1}, "Material einfrieren", false));
     for (auto& r : allgemein) { const String id(r.id); l.add(regler(r, id.startsWith("lfo1") ? "LFO 1 " : id.startsWith("lfo2") ? "LFO 2 " : id.startsWith("rad") ? "Modrad " : "")); }
@@ -29,7 +29,7 @@ ScopeProcessor::ScopeProcessor()
     : AudioProcessor(BusesProperties().withInput("Sidechain", juce::AudioChannelSet::stereo(), false).withOutput("Ausgang", juce::AudioChannelSet::stereo(), true)), apvts(*this, nullptr, "ScopeSynth", layout()) {
     formate.registerBasicFormats();
     auto p = [&](const char* id) { auto* v = apvts.getRawParameterValue(id); jassert(v != nullptr); return v; };
-    for (int e = 0; e < 4; ++e) for (int i = 0; i < 6; ++i) z.r[e][i] = p(engineRegler[e][i].id);
+    for (int e = 0; e < kEngines; ++e) for (int i = 0; i < 6; ++i) z.r[e][i] = p(engineRegler[e][i].id);
     z.engine = p("engine"); z.objA = p("obja"); z.objB = p("objb"); z.frost = p("frost"); z.schlag = p("schlag"); z.haerte = p("haerte"); z.rauschen = p("rauschen"); z.strich = p("strich"); z.ext = p("extern"); z.ort = p("ort");
     z.abkling = p("abkling"); z.hell = p("hell"); z.a = p("env_a"); z.d = p("env_d"); z.s = p("env_s"); z.rel = p("env_r"); z.cut = p("cut"); z.reso = p("reso"); z.fh = p("filthuelle");
     z.lt[0] = p("lfo1_tempo"); z.lt[1] = p("lfo2_tempo"); z.lx[0] = p("lfo1_tiefe"); z.lx[1] = p("lfo2_tiefe"); z.lz[0] = p("lfo1_ziel"); z.lz[1] = p("lfo2_ziel"); z.lf[0] = p("lfo1_form"); z.lf[1] = p("lfo2_form");
@@ -46,7 +46,7 @@ void ScopeProcessor::prepareToPlay(double sr, int block) { lies(); synth.bereit(
 
 void ScopeProcessor::lies() {
     auto& w = synth.roh; auto f = [](std::atomic<float>* a) { return a->load(std::memory_order_relaxed); }; auto n = [&](std::atomic<float>* a) { return int(f(a) + .5f); };
-    for (int e = 0; e < 4; ++e) for (int i = 0; i < 6; ++i) w.r[e][i] = f(z.r[e][i]);
+    for (int e = 0; e < kEngines; ++e) for (int i = 0; i < 6; ++i) w.r[e][i] = f(z.r[e][i]);
     w.engine = n(z.engine); w.objA = n(z.objA); w.objB = n(z.objB); w.frost = f(z.frost) > .5f; w.schlag = f(z.schlag); w.haerte = f(z.haerte); w.rauschen = f(z.rauschen); w.strich = f(z.strich); w.extern_ = f(z.ext); w.ort = f(z.ort);
     w.abkling = f(z.abkling); w.hell = f(z.hell); w.a = f(z.a); w.d = f(z.d); w.s = f(z.s); w.rel = f(z.rel); w.cut = f(z.cut); w.reso = f(z.reso); w.filtHuelle = f(z.fh);
     for (int i = 0; i < 2; ++i) { w.lfo[i].tempo = f(z.lt[i]); w.lfo[i].tiefe = f(z.lx[i]); w.lfo[i].ziel = n(z.lz[i]); w.lfo[i].form = n(z.lf[i]); }
@@ -144,7 +144,7 @@ void ScopeProcessor::ladeSample(const juce::File& f) {
 }
 void ScopeProcessor::handleAsyncUpdate() {
     auto neu = std::make_unique<ObjektModell>(); int art; { const juce::ScopedLock l(ergebnisSperre); art = ergebnisArt; if (art == 1) { eigenes = ergebnis; hatEigenes = true; objektName = ergebnisName; *neu = ergebnis; } }
-    if (art == 1) { uebergib(*neu); setze("obja", float(kObjekte - 1)); setze("engine", 2); meldung = objektName + ": " + String(neu->n) + U(" Schwingungen gefunden, Grundton ") + String(juce::roundToInt(neu->grund)) + " Hz"; }
+    if (art == 1) { uebergib(*neu); setze("obja", float(kObjekte - 1)); if (apvts.getRawParameterValue("engine")->load() < 3.5f) setze("engine", 2); else setze("stim6", 1.f); meldung = objektName + ": " + String(neu->n) + U(" Schwingungen gefunden, Grundton ") + String(juce::roundToInt(neu->grund)) + " Hz"; }
     else meldung = art == 2 ? U("Diese Datei lässt sich nicht lesen. Bitte WAV, AIFF, FLAC, OGG oder MP3 verwenden.") : U("In dieser Aufnahme schwingt nichts Erkennbares. Kurze Schläge auf Gegenstände eignen sich am besten.");
     rechnet.store(false);
 }

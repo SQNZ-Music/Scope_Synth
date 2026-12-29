@@ -3,8 +3,8 @@
 #pragma once
 #include <cstdint>
 namespace scope {
-enum Kategorie { Bass, Tasten, Zupfer, Flaechen, Leads, Streicher, Glocken, Schlagwerk, Rhythmus, Effekte, kKategorien };
-inline const char* const kategorieNamen[] = {"Bass", "Tasten", "Zupfer", "Flächen", "Leads", "Streicher", "Glocken", "Schlagwerk", "Rhythmus", "Effekte"};
+enum Kategorie { Bass, Tasten, Zupfer, Flaechen, Leads, Streicher, Glocken, Schlagwerk, Rhythmus, Effekte, Stimmen, kKategorien };
+inline const char* const kategorieNamen[] = {"Bass", "Tasten", "Zupfer", "Flächen", "Leads", "Streicher", "Glocken", "Schlagwerk", "Rhythmus", "Effekte", "Stimmen"};
 struct Preset { const char* name; Kategorie art; int engine; const char* werte; uint32_t narbenKeim; float narben; float trim; };
 inline const Preset presets[] = {
     // --- Tasten
@@ -79,6 +79,22 @@ inline const Preset presets[] = {
     {"Saite wird Kugel", Effekte, 3, "geo1=.15 geo4=.2 schlag=.9 haerte=.7 ort=.25 abkling=.6 hell=.78 env_r=.55 lfo1_ziel=1 lfo1_tiefe=.3 lfo1_tempo=.12 hall=.3 delay=.15", 0, 0, 0.104f},
     {"Portal", Effekte, 3, "geo1=.6 geo2=-.6 geo3=.6 geo6=.9 schlag=.6 rauschen=.65 haerte=.6 env_a=.5 env_r=.75 abkling=.72 hall=.7 hall_groesse=.95 delay=.3 delay_zeit=7 lfo1_ziel=1 lfo1_tiefe=.7 lfo1_tempo=.08", 0, 0, -0.177f},
     {"Zeitsturz", Effekte, 0, "zeit1=.7 zeit2=.7 zeit3=.6 zeit4=.2 zeit5=.8 zeit6=-1 schlag=.8 env_a=.2 env_r=.6 hell=.7 delay=.5 delay_zeit=3 delay_fb=.75 hall=.5 lfo1_ziel=6 lfo1_tiefe=1 lfo1_tempo=.15 lfo2_ziel=5 lfo2_tiefe=.5 lfo2_tempo=.25", 0, 0, 0.514f},
+    // --- Stimmen
+    {"Erste Stimme", Stimmen, 4, "stim1=.5 stim3=.4 stim4=.28 schlag=0 env_a=.2 env_r=.36 hell=.62 hall=.3 lfo1_ziel=10 lfo1_tiefe=.13 lfo1_tempo=.76", 0, 0, 0.153f},
+    {"Warmer Chor", Stimmen, 4, "stim1=.42 stim2=.06 stim3=.25 stim4=.35 stim5=.85 schlag=0 env_a=.4 env_r=.52 hell=.55 hall=.5 hall_groesse=.8 lfo1_ziel=1 lfo1_tiefe=.16 lfo1_tempo=.12", 0, 0, 0.163f},
+    {"Engelschor", Stimmen, 4, "stim1=.5 stim2=-.16 stim3=.15 stim4=.5 stim5=1 schlag=0 env_a=.48 env_r=.66 hell=.72 hall=.65 hall_groesse=.92 lfo1_ziel=1 lfo1_tiefe=.3 lfo1_tempo=.1", 0, 0, 0.161f},
+    {"Mönche", Stimmen, 4, "stim1=.25 stim2=.18 stim3=.6 stim4=.2 stim5=.6 schlag=0 env_a=.38 env_r=.55 hell=.45 hall=.55 hall_groesse=.95 lfo1_ziel=1 lfo1_tiefe=.22 lfo1_tempo=.08", 0, 0, 0.108f},
+    {"Solo Sopran", Stimmen, 4, "stim1=.55 stim2=-.12 stim3=.32 stim4=.25 schlag=0 env_a=.24 env_r=.4 hell=.7 stimmen=1 gleiten=.17 hall=.45 hall_groesse=.75 lfo1_ziel=10 lfo1_tiefe=.18 lfo1_tempo=.77", 0, 0, 0.338f},
+    {"Flüstern", Stimmen, 4, "stim1=.5 stim3=.3 stim4=1 schlag=0 env_a=.25 env_r=.45 hell=.7 hall=.4 delay=.2 lfo1_ziel=1 lfo1_tiefe=.8 lfo1_form=5 lfo1_tempo=.6", 0, 0, 0.652f},
+    {"Riese erwacht", Stimmen, 4, "stim1=.4 stim2=.8 stim3=.75 stim4=.35 stim5=.25 schlag=.3 env_a=.3 env_r=.5 hell=.75 drive=.2 hall=.45 hall_groesse=.85 lfo1_ziel=1 lfo1_tiefe=.6 lfo1_tempo=.25", 0, 0, 0.039f},
+    {"Insektenschwarm", Stimmen, 4, "stim1=.6 stim2=-.95 stim3=.8 stim4=.3 stim5=.9 schlag=0 env_a=.2 env_r=.4 hell=.95 hall=.3 delay=.2 lfo1_ziel=11 lfo1_tiefe=.5 lfo1_tempo=.95 lfo2_ziel=1 lfo2_tiefe=.7 lfo2_form=5 lfo2_tempo=.55", 0, 0, 0.204f},
+    {"Sprechender Gong", Stimmen, 4, "stim1=.4 stim4=.1 stim6=1 obja=3 schlag=1 haerte=.6 abkling=.66 env_r=.68 hell=.85 hall=.4 lfo1_ziel=1 lfo1_tiefe=.9 lfo1_tempo=.4", 0, 0, 0.528f},
+    {"Singende Schale", Stimmen, 4, "stim1=.45 stim4=.2 stim6=.65 stim5=.3 obja=0 schlag=.9 haerte=.5 abkling=.7 env_r=.7 hell=.8 hall=.45 hall_groesse=.8 lfo1_ziel=1 lfo1_tiefe=.4 lfo1_tempo=.18", 0, 0, 0.275f},
+    {"Wah Gitarre", Stimmen, 4, "stim1=.2 stim3=.8 stim4=0 stim6=1 obja=1 m_charakter=0 schlag=1 haerte=.85 abkling=.5 env_r=.3 hell=1 drive=.35 delay=.2 hall=.15 lfo1_ziel=1 lfo1_tiefe=.7 lfo1_tempo=.62", 0, 0, 0.075f},
+    {"Vokal Bass", Bass, 4, "stim1=.3 stim2=.35 stim3=.9 stim4=0 schlag=.3 env_r=.22 hell=.85 drive=.45 hall=0 stimmen=1 gleiten=.13 lfo1_ziel=1 lfo1_tiefe=.55 lfo1_tempo=.62", 0, 0, -0.040f},
+    {"Roboter", Stimmen, 4, "stim1=.5 stim3=1 stim4=0 schlag=0 env_r=.2 hell=1 drive=.4 reso=.2 cut=.9 stimmen=1 delay=.2 hall=.1 lfo1_ziel=1 lfo1_form=4 lfo1_tiefe=1 lfo1_tempo=.7", 0, 0, 0.029f},
+    {"Plappermaul", Rhythmus, 4, "stim1=.5 stim2=-.1 stim3=.7 stim4=.1 schlag=.5 env_r=.25 hell=.8 delay=.3 delay_zeit=5 hall=.15 lfo1_ziel=1 lfo1_form=4 lfo1_tiefe=1 lfo1_tempo=.78 lfo2_ziel=11 lfo2_form=2 lfo2_tiefe=.8 lfo2_tempo=.78", 0, 0, 0.114f},
+    {"Vokal Lead", Leads, 4, "stim1=.6 stim2=-.1 stim3=.8 stim4=.1 schlag=.2 env_a=.08 env_r=.3 hell=.85 drive=.3 stimmen=1 gleiten=.18 delay=.25 hall=.2 lfo1_ziel=10 lfo1_tiefe=.13 lfo1_tempo=.77 rad_ziel=1 rad_tiefe=-.6", 0, 0, -0.021f},
 };
 constexpr int kPresets = int(sizeof(presets) / sizeof(presets[0]));
 }

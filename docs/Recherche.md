@@ -1,4 +1,4 @@
-# Recherche: woher die vier Klangerzeugungen kommen
+# Recherche: woher die fünf Klangerzeugungen kommen
 
 Stand: 29. Dezember 2026
 
@@ -34,6 +34,16 @@ Stand: 29. Dezember 2026
 
 **Eigene Zutat:** Harmonie, sowie Näherungen für den Trefferort und die Lautstärke der Moden.
 
+## 5. Stimme
+
+**Physik.** Der Raum von den Stimmlippen bis zu den Lippen ist ein Rohr mit wechselndem Querschnitt, seine Resonanzen sind die Formanten. Die Zielwerte sind Mediane männlicher Sprecher aus dem Kiel Corpus ([Pätzold und Simpson 1997](https://www.ipds.uni-kiel.de/kjk/pub_exx/aipuk32/mpas.pdf)). Dass Kosinus-Anteile der Rohrform die Formanten verschieben, geht auf Schroeder und Mermelstein (1967) zurück ([Übersicht](https://arxiv.org/pdf/2111.00868)).
+
+**Umsetzung.** `Tools/stimm_tabelle.py` sucht für U, O, A, E und I die Rohrform zu den Zielwerten. Das Plugin berechnet daraus die Eigenfrequenzen von 32 Kammern und führt den Klang durch acht Resonatoren. Die Quelle ist ein Stimmlippenpuls. „Wesen“ verlängert oder verkürzt das Rohr.
+
+**Vereinfacht:** Nasenraum, Konsonanten und Rückwirkung auf die Stimmlippen fehlen. Die Vokale sind um 25 % überdeutlich gemacht. „Körper“ ersetzt die Stimmlippen durch einen schwingenden Gegenstand.
+
+**Stand der Technik:** Stimmsynthese ist nicht neu, Dig Vox etwa verbindet Physical Modelling mit Formanten.
+
 ## Stand der Technik bei Plugins
 
-Am 29.12.2026 gefunden und deshalb nicht noch einmal gebaut: neuronale Synthese (SEMILLA.AI, Combobulator, VAELIS), Schrödinger-Gleichung (Entanglement), Chaos (Fragua, Kult), Reaktions-Diffusion (UMWELT), spikende Neuronen (SSNN), 3D-Physik (Anukari). Ein Instrument mit den vier Verfahren hier haben wir nicht gefunden. Das ist keine Patent- oder Markenrecherche.
+Am 29.12.2026 gefunden und deshalb nicht noch einmal gebaut: neuronale Synthese (SEMILLA.AI, Combobulator, VAELIS), Schrödinger-Gleichung (Entanglement), Chaos (Fragua, Kult), Reaktions-Diffusion (UMWELT), spikende Neuronen (SSNN), 3D-Physik (Anukari). Ein Instrument mit den Verfahren 1 bis 4 haben wir nicht gefunden. Das ist keine Patent- oder Markenrecherche.
