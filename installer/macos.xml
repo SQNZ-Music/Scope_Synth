@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Scope Synth @VERSION@</title>
+  <welcome file="willkommen.html" mime-type="text/html"/>
+  <conclusion file="fertig.html" mime-type="text/html"/>
+  <options customize="allow" require-scripts="false" hostArchitectures="x86_64,arm64"/>
+  <domains enable_localSystem="true" enable_currentUserHome="false" enable_anywhere="false"/>
+  <choices-outline><line choice="vst3"/><line choice="component"/><line choice="app"/></choices-outline>
+  <choice id="vst3" title="VST3-Plugin" description="Für fast alle DAWs, zum Beispiel Cubase, Reaper, Ableton Live und Studio One."><pkg-ref id="com.sqnzmusic.scopesynth.vst3"/></choice>
+  <choice id="component" title="Audio Unit" description="Für Logic Pro und GarageBand."><pkg-ref id="com.sqnzmusic.scopesynth.component"/></choice>
+  <choice id="app" title="Eigenständige App" description="Zum Spielen ohne DAW, landet im Ordner Programme."><pkg-ref id="com.sqnzmusic.scopesynth.app"/></choice>
+  <pkg-ref id="com.sqnzmusic.scopesynth.vst3" version="@VERSION@">ScopeSynth-vst3.pkg</pkg-ref>
+  <pkg-ref id="com.sqnzmusic.scopesynth.component" version="@VERSION@">ScopeSynth-component.pkg</pkg-ref>
+  <pkg-ref id="com.sqnzmusic.scopesynth.app" version="@VERSION@">ScopeSynth-app.pkg</pkg-ref>
+</installer-gui-script>

@@ -57,8 +57,13 @@ jobs:
           pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --skip-gui-tests --validate-in-process --timeout-ms 300000 --validate "$B" > pv.txt 2>&1 || { tail -60 pv.txt; exit 1; }
           tail -5 pv.txt
       - run: cp docs/INSTALLATION.txt bin/ && ditto -c -k bin Scope-Synth-macOS.zip   # ditto erhaelt Rechte und Signatur
+      - run: bash installer/macos.sh "$(cat VERSION)" bin Scope-Synth-macOS.pkg
       - uses: actions/upload-artifact@v4
-        with: {name: Scope-Synth-macOS, path: Scope-Synth-macOS.zip}
+        with:
+          name: Scope-Synth-macOS
+          path: |
+            Scope-Synth-macOS.zip
+            Scope-Synth-macOS.pkg
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -71,5 +76,5 @@ jobs:
         with: {path: dl}
       - run: |
           (cd dl/Scope-Synth-Windows && zip -qr ../../Scope-Synth-Windows.zip .)
-          gh release create "$GITHUB_REF_NAME" --generate-notes Scope-Synth-Windows.zip dl/Scope-Synth-macOS/Scope-Synth-macOS.zip
+          gh release create "$GITHUB_REF_NAME" --generate-notes Scope-Synth-Windows.zip dl/Scope-Synth-macOS/Scope-Synth-macOS.zip dl/Scope-Synth-macOS/Scope-Synth-macOS.pkg
         env: {GH_TOKEN: "${{ github.token }}"}

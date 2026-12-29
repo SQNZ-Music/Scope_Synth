@@ -26,6 +26,12 @@ make plugin-mac
 make installieren
 ```
 
+Oder alles in einer Zeile, mit einem Installer auf dem Schreibtisch (holt auch spätere Aktualisierungen):
+
+```sh
+{ [ -d ~/Scope_Synth ] || git clone https://github.com/SQNZ-Music/Scope_Synth.git ~/Scope_Synth; } && cd ~/Scope_Synth && git pull && make plugin-mac && bash installer/macos.sh "$(cat VERSION)" bin ~/Desktop/Scope-Synth-macOS.pkg
+```
+
 Danach die DAW neu starten. CMake und JUCE lädt der Build bei Bedarf selbst. Die fertigen Dateien liegen auch in `bin/`.
 
 ## Windows
