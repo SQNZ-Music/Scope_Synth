@@ -41,6 +41,7 @@ struct Werte {
     float gleiten = 0; int stimmen = 8; float bend = 2;
     float drive = 0, delay = 0, delayFb = .4f, hall = 0, hallGroesse = .6f, laut = .7f;
     int delayZeit = 5;
+    int strum = 0, strumGriff = 1; float strumZeit = .4f;
     double bpm = 120;
     // Einfache Regler: verschieben die uebrigen Werte, ohne sie zu ueberschreiben
     float charakter = 0, farbe = 0, laenge = 0, bewegung = 0, raum = 0, trim = 0;

@@ -3,8 +3,8 @@
 #pragma once
 #include <cstdint>
 namespace scope {
-enum Kategorie { Bass, Tasten, Zupfer, Flaechen, Leads, Streicher, Glocken, Schlagwerk, Rhythmus, Effekte, Stimmen, kKategorien };
-inline const char* const kategorieNamen[] = {"Bass", "Tasten", "Zupfer", "Flächen", "Leads", "Streicher", "Glocken", "Schlagwerk", "Rhythmus", "Effekte", "Stimmen"};
+enum Kategorie { Bass, Tasten, Zupfer, Flaechen, Leads, Streicher, Glocken, Schlagwerk, Rhythmus, Effekte, Stimmen, Gitarre, kKategorien };
+inline const char* const kategorieNamen[] = {"Bass", "Tasten", "Zupfer", "Flächen", "Leads", "Streicher", "Glocken", "Schlagwerk", "Rhythmus", "Effekte", "Stimmen", "Gitarre"};
 struct Preset { const char* name; Kategorie art; int engine; const char* werte; uint32_t narbenKeim; float narben; float trim; };
 inline const Preset presets[] = {
     // --- Tasten
@@ -113,6 +113,18 @@ inline const Preset presets[] = {
     {"Wesen im Wandel", Stimmen, 4, "stim1=.45 stim3=.4 stim4=.3 stim5=.6 schlag=0 env_a=.4 env_r=.6 hell=.65 hall=.5 hall_groesse=.85 lfo1_ziel=2 lfo1_form=5 lfo1_tiefe=.7 lfo1_tempo=.3 lfo2_ziel=1 lfo2_form=13 lfo2_tiefe=.5 lfo2_tempo=.18 lfo3_ziel=3 lfo3_tiefe=.5 lfo3_tempo=.25 lfo4_ziel=4 lfo4_form=1 lfo4_tiefe=.4 lfo4_tempo=.15", 0, 0, 0.170f},
     {"Herzschlag", Rhythmus, 3, "geo1=.2 geo4=.8 geo3=.2 schlag=.6 rauschen=.55 haerte=.5 abkling=.5 env_r=.5 hall=.35 lfo1_ziel=11 lfo1_ziel2=9 lfo1_form=12 lfo1_sync=5 lfo1_tiefe=.95 lfo1_tiefe2=.3 lfo2_ziel=2 lfo2_tiefe=.4 lfo2_sync=1", 0, 0, 0.201f},
     {"Kristalltreppe", Rhythmus, 0, "zeit1=.78 zeit2=.55 zeit4=.05 zeit6=0 schlag=.7 hell=.75 env_r=.35 hall=.25 delay=.3 lfo1_ziel=3 lfo1_form=10 lfo1_sync=5 lfo1_tiefe=.65 lfo2_ziel=2 lfo2_form=7 lfo2_sync=8 lfo2_tiefe=.5 lfo3_ziel=11 lfo3_form=8 lfo3_sync=10 lfo3_tiefe=.6", 0, 0, 0.192f},
+    // --- Gitarre: Akkord greifen, der Rest passiert von selbst
+    {"Lagerfeuer", Gitarre, 5, "strum=7 strum_zeit=.35 ks1=.44 ks2=0 schlag=.9 haerte=.6 ort=.22 abkling=.56 hell=.76 env_r=.36 hall=.14", 0, 0, 0.247f},
+    {"Strandgitarre", Gitarre, 5, "strum=6 strum_zeit=.32 ks1=.5 ks2=0 schlag=.9 haerte=.7 ort=.17 abkling=.55 hell=.82 env_r=.32 hall=.18", 0, 0, 0.206f},
+    {"Von Hand", Gitarre, 5, "strum=3 strum_zeit=.42 ks1=.48 ks2=0 schlag=.95 haerte=.66 ort=.2 abkling=.62 hell=.8 env_r=.42 hall=.18", 0, 0, 0.151f},
+    {"Langsame Ballade", Gitarre, 5, "strum=8 strum_zeit=.62 ks1=.42 ks2=0 ks4=.15 schlag=.8 haerte=.5 ort=.28 abkling=.66 hell=.72 env_r=.48 hall=.35 hall_groesse=.75", 0, 0, 0.199f},
+    {"Nylon gezupft", Gitarre, 5, "strum=11 strum_zeit=.2 ks1=.22 ks2=0 schlag=.9 haerte=.42 ort=.3 abkling=.58 hell=.66 env_r=.42 hall=.24", 0, 0, 0.204f},
+    {"Zupfregen", Gitarre, 5, "strum=12 strum_zeit=.2 ks1=.55 ks2=.05 ks4=.3 ks5=1 schlag=.85 haerte=.7 ort=.15 abkling=.58 hell=.82 env_r=.45 hall=.35 delay=.25 delay_zeit=5", 0, 0, 0.186f},
+    {"Kingston", Gitarre, 5, "strum=9 strum_zeit=.16 ks1=.4 ks2=0 schlag=1 haerte=.62 ort=.35 abkling=.45 hell=.7 env_r=.2 drive=.15 hall=.12 delay=.22 delay_zeit=5 delay_fb=.45", 0, 0, 0.144f},
+    {"Funkhand", Gitarre, 5, "strum=10 strum_zeit=.12 ks1=.54 ks2=0 schlag=1 haerte=.85 ort=.1 abkling=.42 hell=.88 env_r=.2 drive=.12 hall=.06", 0, 0, 0.122f},
+    {"Zwölfsaiter", Gitarre, 5, "strum=6 strum_zeit=.38 ks1=.52 ks2=0 ks4=.7 ks5=1 ks6=.3 schlag=.85 haerte=.72 ort=.15 abkling=.6 hell=.84 env_r=.4 hall=.24", 0, 0, 0.169f},
+    {"Verzerrter Riff", Gitarre, 5, "strum=1 strum_zeit=.1 ks1=.5 ks2=.4 schlag=1 haerte=.75 ort=.12 abkling=.6 hell=.8 cut=.72 env_r=.24 drive=.9 hall=.12", 0, 0, -0.386f},
+    {"Endlose Gitarre", Gitarre, 5, "strum=3 strum_zeit=.68 ks1=.5 ks2=.68 ks4=.5 ks5=1 ks6=.45 schlag=.7 haerte=.7 abkling=.6 hell=.7 env_a=.18 env_r=.6 hall=.5 hall_groesse=.85 delay=.2 lfo1_ziel=17 lfo1_tiefe=.3 lfo1_tempo=.18", 0, 0, -0.248f},
 };
 constexpr int kPresets = int(sizeof(presets) / sizeof(presets[0]));
 }

@@ -76,6 +76,7 @@ inline const Regler allgemein[] = {
     {"lfo5_tempo", "Tempo", .3f, false, "Geschwindigkeit, solange der LFO frei läuft."}, {"lfo5_tiefe", "Tiefe", 0.f, true, "Wie stark der LFO sein erstes Ziel bewegt. Links herum läuft er umgekehrt."}, {"lfo5_tiefe2", "Tiefe 2", 0.f, true, "Wie stark der LFO sein zweites Ziel bewegt."},
     {"lfo6_tempo", "Tempo", .65f, false, "Geschwindigkeit, solange der LFO frei läuft."}, {"lfo6_tiefe", "Tiefe", 0.f, true, "Wie stark der LFO sein erstes Ziel bewegt. Links herum läuft er umgekehrt."}, {"lfo6_tiefe2", "Tiefe 2", 0.f, true, "Wie stark der LFO sein zweites Ziel bewegt."},
     {"rad_tiefe", "Tiefe", 0.f, true, "Wie stark Modulationsrad und Aftertouch das Ziel bewegen."},
+    {"strum_zeit", "Schlagdauer", .4f, false, "Wie lange das Plektrum über alle Saiten braucht. Links knackig, rechts gemütlich."},
     {"drive", "Drive", 0.f, false, "Sättigung vor Echo und Hall."},
     {"delay", "Echo", 0.f, false, "Pegel des Pingpong-Echos."}, {"delay_fb", "Feedback", .4f, false, "Wie oft sich das Echo wiederholt."},
     {"hall", "Hall", .18f, false, "Anteil des Raums."}, {"hall_groesse", "Hallzeit", .6f, false, "Länge des Hallausklangs."},
@@ -89,6 +90,8 @@ inline const Regler* finde(const juce::String& id) {
 inline const char* wahlHilfe(const juce::String& id) {
     if (id == "obja") return "Der Körper, den du spielst. Eigenes ist dein analysiertes Sample.";
     if (id == "objb") return "Der zweite Körper für die Kreuzung.";
+    if (id == "strum") return "Akkorde wie auf der Gitarre anschlagen: einmal je Griff oder als Muster im Songtakt, solange du hältst.";
+    if (id == "strum_griff") return "Gitarre macht aus deinem Akkord einen echten Griff mit bis zu sechs Saiten. Sonst klingen genau deine Töne.";
     if (id == "stimmen") return "Wie viele Noten gleichzeitig klingen dürfen.";
     if (id == "bend") return "Bereich des Pitchbend-Rads in Halbtönen.";
     if (id == "delay_zeit") return "Echozeit im Songtempo.";
@@ -109,6 +112,7 @@ inline int zielNr(const juce::String& id, int engine) {
     for (int i = 0; i < 6; ++i) if (id == engineRegler[engine][i].id) return i + 1;
     if (id == "laut") return 11; for (int i = 7; i < kZiele; ++i) if (id == zielId[i]) return i; return 0;
 }
+inline juce::StringArray strumNamen() { return {"Aus", "Abschlag", "Aufschlag", "Ab und auf", "Viertel", "Achtel", "Pop", "Folk", "Ballade", "Reggae", "Funk", "Zupfen", "Zupfen schnell"}; }
 inline juce::StringArray syncNamen() { return {"Frei", "8 Takte", "4 Takte", "2 Takte", "1 Takt", "1/2", "1/4", "1/4 T", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"}; }
 inline juce::StringArray formNamen() { return {"Sinus", "Dreieck", U("Säge ab"), "Rechteck", "Zufall", "Weicher Zufall", U("Säge auf"), "Puls", "Zupfer", "Anschwellen", "Treppe", U("Hüpfball"), "Herzschlag", "Doppelwelle", "Gezeichnet"}; }
 inline juce::StringArray delayNamen() { return {"1/32", "1/16", "1/8 T", "1/16 P", "1/8", "1/8 P", "1/4", "1/4 P", "1/2"}; }
@@ -130,6 +134,7 @@ inline juce::String text(const juce::String& id, float v) {
     if (id == "geo1") return zahl(wert::dimension(v), 2) + " D";
     if (id == "geo2") return std::abs(v) < .005f ? juce::String("flach") : (v < 0 ? "hyperb. " : U("sphär. ")) + juce::String(juce::roundToInt(std::abs(v) * 100));
     if (id == "geo3") return zahl(wert::rotation(v), 1) + " Hz";
+    if (id == "strum_zeit") return zeitText(wert::strumZeit(v));
     if (id == "abkling") return zeitText(wert::t60(v));
     if (id == "env_a") return zeitText(wert::attack(v));
     if (id == "env_d" || id == "env_r") return zeitText(wert::decay(v));

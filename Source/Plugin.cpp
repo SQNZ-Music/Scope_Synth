@@ -4,7 +4,7 @@ using namespace scope;
 using juce::String;
 
 // In welcher Ausbaustufe ein Regler dazukam (Audio Unit braucht das, damit alte Projekte ihre Automation behalten)
-static int version(const String& id) { return id.startsWith("m_") || id == "trim" ? 2 : id.startsWith("stim") ? 3 : id.startsWith("ks") || (id.startsWith("lfo") && (id[3] > '2' || id.endsWith("2") || id.endsWith("sync") || id.endsWith("neu"))) ? 4 : 1; }
+static int version(const String& id) { return id.startsWith("strum") ? 5 : id.startsWith("m_") || id == "trim" ? 2 : id.startsWith("stim") ? 3 : id.startsWith("ks") || (id.startsWith("lfo") && (id[3] > '2' || id.endsWith("2") || id.endsWith("sync") || id.endsWith("neu"))) ? 4 : 1; }
 juce::AudioProcessorValueTreeState::ParameterLayout ScopeProcessor::layout() {
     juce::AudioProcessorValueTreeState::ParameterLayout l;
     auto wahl = [](const char* id, const String& n, const juce::StringArray& a, int d) { return std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{id, 1}, n, a, d); };
@@ -23,6 +23,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout ScopeProcessor::layout() {
     for (auto& r : allgemein) { const String id(r.id); l.add(regler(r, id.startsWith("lfo") ? "LFO " + id.substring(3, 4) + " " : id.startsWith("rad") ? "Modrad " : "")); }
     for (int i = 1; i <= kLfo; ++i) { const String p = "lfo" + String(i), n = "LFO " + String(i) + " "; auto w2 = [&](const char* e, const char* na, const juce::StringArray& a, int d) { const String id = p + e; l.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{id, version(id)}, n + na, a, d)); };
         w2("_ziel", "Ziel", zielNamen(), i == 1 ? 1 : i == 2 ? 7 : 0); w2("_form", "Form", formNamen(), 0); w2("_ziel2", "Ziel 2", zielNamen(), 0); w2("_sync", "Takt", syncNamen(), 0); const String id = p + "_neu"; l.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{id, version(id)}, n + "Neustart", false)); }
+    l.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"strum", 5}, "Strumming", strumNamen(), 0), std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{"strum_griff", 5}, "Strum Griff", juce::StringArray{"Wie gespielt", "Gitarre"}, 1));
     l.add(wahl("rad_ziel", "Modrad Ziel", zielNamen(), 1), wahl("delay_zeit", "Echozeit", delayNamen(), 5));
     l.add(std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"stimmen", 1}, "Stimmen", 1, 16, 8), std::make_unique<juce::AudioParameterInt>(juce::ParameterID{"bend", 1}, "Pitchbend", 0, 24, 2));
     return l;
@@ -36,7 +37,7 @@ ScopeProcessor::ScopeProcessor()
     z.engine = p("engine"); z.objA = p("obja"); z.objB = p("objb"); z.frost = p("frost"); z.schlag = p("schlag"); z.haerte = p("haerte"); z.rauschen = p("rauschen"); z.strich = p("strich"); z.ext = p("extern"); z.ort = p("ort");
     z.abkling = p("abkling"); z.hell = p("hell"); z.a = p("env_a"); z.d = p("env_d"); z.s = p("env_s"); z.rel = p("env_r"); z.cut = p("cut"); z.reso = p("reso"); z.fh = p("filthuelle");
     for (int i = 0; i < kLfo; ++i) { const char* e[] = {"_tempo", "_tiefe", "_tiefe2", "_ziel", "_ziel2", "_form", "_sync", "_neu"}; for (int k = 0; k < 8; ++k) z.lfo[i][k] = p(("lfo" + String(i + 1) + e[k]).toRawUTF8()); }
-    z.rz = p("rad_ziel"); z.rt = p("rad_tiefe"); z.gl = p("gleiten"); z.st = p("stimmen"); z.bend = p("bend"); z.drive = p("drive"); z.delay = p("delay"); z.dfb = p("delay_fb"); z.dz = p("delay_zeit"); z.hall = p("hall"); z.hg = p("hall_groesse"); z.laut = p("laut"); { const char* m[] = {"m_charakter", "m_farbe", "m_laenge", "m_bewegung", "m_raum", "trim"}; for (int i = 0; i < 6; ++i) z.makro[i] = p(m[i]); }
+    z.rz = p("rad_ziel"); z.rt = p("rad_tiefe"); z.gl = p("gleiten"); z.st = p("stimmen"); z.bend = p("bend"); z.drive = p("drive"); z.delay = p("delay"); z.dfb = p("delay_fb"); z.dz = p("delay_zeit"); z.hall = p("hall"); z.hg = p("hall_groesse"); z.laut = p("laut"); z.strum = p("strum"); z.strumGriff = p("strum_griff"); z.strumZeit = p("strum_zeit"); { const char* m[] = {"m_charakter", "m_farbe", "m_laenge", "m_bewegung", "m_raum", "trim"}; for (int i = 0; i < 6; ++i) z.makro[i] = p(m[i]); }
     ladePreset(0);
 }
 ScopeProcessor::~ScopeProcessor() { pool.removeAllJobs(true, 10000); cancelPendingUpdate(); }
@@ -53,13 +54,13 @@ void ScopeProcessor::lies() {
     w.engine = n(z.engine); w.objA = n(z.objA); w.objB = n(z.objB); w.frost = f(z.frost) > .5f; w.schlag = f(z.schlag); w.haerte = f(z.haerte); w.rauschen = f(z.rauschen); w.strich = f(z.strich); w.extern_ = f(z.ext); w.ort = f(z.ort);
     w.abkling = f(z.abkling); w.hell = f(z.hell); w.a = f(z.a); w.d = f(z.d); w.s = f(z.s); w.rel = f(z.rel); w.cut = f(z.cut); w.reso = f(z.reso); w.filtHuelle = f(z.fh);
     for (int i = 0; i < kLfo; ++i) { auto& x = w.lfo[i]; const auto& q = z.lfo[i]; x.tempo = f(q[0]); x.tiefe = f(q[1]); x.tiefe2 = f(q[2]); x.ziel = n(q[3]); x.ziel2 = n(q[4]); x.form = n(q[5]); x.sync = n(q[6]); x.neu = f(q[7]) > .5f; }
-    w.radZiel = n(z.rz); w.radTiefe = f(z.rt); w.gleiten = f(z.gl); w.stimmen = n(z.st); w.bend = f(z.bend); w.drive = f(z.drive); w.delay = f(z.delay); w.delayFb = f(z.dfb); w.delayZeit = n(z.dz); w.hall = f(z.hall); w.hallGroesse = f(z.hg); w.laut = f(z.laut);
+    w.radZiel = n(z.rz); w.radTiefe = f(z.rt); w.gleiten = f(z.gl); w.stimmen = n(z.st); w.bend = f(z.bend); w.drive = f(z.drive); w.delay = f(z.delay); w.delayFb = f(z.dfb); w.delayZeit = n(z.dz); w.hall = f(z.hall); w.hallGroesse = f(z.hg); w.laut = f(z.laut); w.strum = n(z.strum); w.strumGriff = n(z.strumGriff); w.strumZeit = f(z.strumZeit);
     w.charakter = f(z.makro[0]); w.farbe = f(z.makro[1]); w.laenge = f(z.makro[2]); w.bewegung = f(z.makro[3]); w.raum = f(z.makro[4]); w.trim = f(z.makro[5]);
 }
 
 void ScopeProcessor::midi(const juce::MidiMessage& m) {
-    if (m.isNoteOn()) { synth.takten(false); synth.an(m.getNoteNumber(), m.getFloatVelocity()); }
-    else if (m.isNoteOff()) synth.ab(m.getNoteNumber());
+    if (m.isNoteOn()) { synth.takten(false); synth.tasteAn(m.getNoteNumber(), m.getFloatVelocity()); }
+    else if (m.isNoteOff()) synth.tasteAb(m.getNoteNumber());
     else if (m.isPitchWheel()) synth.bend = klemm(float(m.getPitchWheelValue() - 8192) / 8191.f, -1.f, 1.f);
     else if (m.isController() && m.getControllerNumber() == 1) synth.rad = float(m.getControllerValue()) / 127.f;
     else if (m.isChannelPressure()) synth.rad = float(m.getChannelPressureValue()) / 127.f;
