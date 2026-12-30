@@ -281,18 +281,25 @@ void ScopeEditor::Tab::mouseDown(const juce::MouseEvent&) {
         "Zieh über die Saiten: nach links zum Hals klingt es weich, rechts am Steg scharf. Nach oben schlägst du härter an."};
     e.p.setze("engine", float(nr)); e.p.meldung = U(was[nr]); e.aktualisiere(0); }
 
-juce::Rectangle<int> ScopeEditor::PresetFeld::artFeld(int i) const { const int b = (getWidth() - 11 * 6) / 12; return {i * (b + 6), 0, b, 32}; }
-juce::Rectangle<int> ScopeEditor::PresetFeld::klangFeld(int i) const { const int b = (getWidth() - 3 * 8) / 4; return {(i % 4) * (b + 8), 42 + (i / 4) * 44, b, 38}; }
+juce::Rectangle<int> ScopeEditor::PresetFeld::artFeld(int i) const { const int b = (getWidth() - 12 * 6) / 13; return {i * (b + 6), 0, b, 32}; }
+juce::Rectangle<int> ScopeEditor::PresetFeld::klangFeld(int i) const { const int b = (getWidth() - 3 * 8 - 14) / 4; return {(i % 4) * (b + 8), 42 + (i / 4) * 44 - int(weg), b, 38}; }
+int ScopeEditor::PresetFeld::hoechstens() const { return std::max(0, (int(liste().size()) + 3) / 4 * 44 - 6 - (getHeight() - 42)); }
+void ScopeEditor::PresetFeld::rolle(float w) { weg = klemm(w, 0, float(hoechstens())); repaint(); }
+void ScopeEditor::PresetFeld::mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails& d) { rolle(weg - d.deltaY * 260); }
+void ScopeEditor::PresetFeld::mouseDrag(const juce::MouseEvent& m) { if (amBalken) rolle((float(m.y) - 42) / float(getHeight() - 42) * float(hoechstens() + getHeight() - 42) - float(getHeight() - 42) / 2); }
 std::vector<int> ScopeEditor::PresetFeld::liste() const { std::vector<int> v; for (int i = 0; i < kPresets; ++i) if (presets[i].art == art) v.push_back(i); return v; }
 void ScopeEditor::PresetFeld::paint(Graphics& g) {
     const auto& fa = farben(e.engine); const auto name = e.p.holePreset();
     for (int i = 0; i < kKategorien; ++i) { const auto r = artFeld(i); const bool an = i == art; g.setColour(an ? fa.akzent : r.contains(unter) ? Colour(0xff464a56) : cRille); g.fillRoundedRectangle(r.toFloat(), 5); g.setColour(an ? cGrund : cText); g.setFont(e.stil.text(15.5f, an)); g.drawFittedText(U(kategorieNamen[i]), r.reduced(4, 0), Justification::centred, 1, .8f); }
-    const auto l = liste(); for (size_t k = 0; k < l.size(); ++k) { const auto r = klangFeld(int(k)); const auto& pr = presets[l[k]]; const auto& f = farben(pr.engine); const bool an = name == U(pr.name);
+    if (const int h = hoechstens(); h > 0) { const float H = float(getHeight() - 42), a = H * H / (H + float(h)); g.setColour(cRille); g.fillRoundedRectangle(float(getWidth()) - 7, 42, 7, H, 3.5f); g.setColour(cLeise); g.fillRoundedRectangle(float(getWidth()) - 7, 42 + (H - a) * weg / float(h), 7, a, 3.5f); }
+    g.reduceClipRegion(0, 42, getWidth(), getHeight() - 42);
+    const auto l = liste(); for (size_t k = 0; k < l.size(); ++k) { const auto r = klangFeld(int(k)); if (r.getBottom() < 42 || r.getY() > getHeight()) continue; const auto& pr = presets[l[k]]; const auto& f = farben(pr.engine); const bool an = name == U(pr.name);
         g.setColour(an ? f.buehne : r.contains(unter) ? Colour(0xff363943) : cFlaeche); g.fillRoundedRectangle(r.toFloat(), 6); g.setColour(an ? f.tinte : f.akzent); g.fillEllipse(float(r.getX()) + 14, float(r.getCentreY()) - 4.5f, 9, 9); g.setColour(an ? f.tinte : cText); g.setFont(e.stil.text(17, an)); g.drawFittedText(U(pr.name), r.withTrimmedLeft(34).withTrimmedRight(8), Justification::centredLeft, 1, .8f); }
 }
 void ScopeEditor::PresetFeld::mouseMove(const juce::MouseEvent& m) { unter = m.getPosition(); repaint(); }
 void ScopeEditor::PresetFeld::mouseDown(const juce::MouseEvent& m) {
-    for (int i = 0; i < kKategorien; ++i) if (artFeld(i).contains(m.getPosition())) { art = i; repaint(); return; }
+    for (int i = 0; i < kKategorien; ++i) if (artFeld(i).contains(m.getPosition())) { art = i; weg = 0; repaint(); return; }
+    amBalken = hoechstens() > 0 && m.x > getWidth() - 14; if (amBalken) { mouseDrag(m); return; } if (m.y < 42) return;
     const auto l = liste(); for (size_t k = 0; k < l.size(); ++k) if (klangFeld(int(k)).contains(m.getPosition())) { e.p.ladePreset(l[k]); bekannt = l[k]; e.aktualisiere(0); repaint(); return; }
 }
 
@@ -362,7 +369,8 @@ void ScopeEditor::modAnzeige() {
 }
 void ScopeEditor::aktualisiere(float dt) {
     if (einfach.getToggleState() == p.profi) ansicht();
-    if (presetFeld.bekannt != p.presetNr) { presetFeld.bekannt = p.presetNr; presetFeld.art = presets[p.presetNr].art; presetFeld.repaint(); }
+    if (presetFeld.bekannt != p.presetNr) { presetFeld.bekannt = p.presetNr; const bool andere = presetFeld.art != presets[p.presetNr].art; presetFeld.art = presets[p.presetNr].art; if (andere) presetFeld.weg = 0;
+        const auto li = presetFeld.liste(); for (size_t i = 0; i < li.size(); ++i) if (li[i] == p.presetNr) { const auto f1 = presetFeld.klangFeld(int(i)); if (f1.getY() < 42) presetFeld.rolle(presetFeld.weg + float(f1.getY() - 42)); else if (f1.getBottom() > presetFeld.getHeight()) presetFeld.rolle(presetFeld.weg + float(f1.getBottom() - presetFeld.getHeight())); } presetFeld.repaint(); }
     setzeEngine(int(p.apvts.getRawParameterValue("engine")->load() + .5f)); buehne.takt(engine, dt); const auto n = p.holePreset(); if (preset.getButtonText() != n) preset.setButtonText(n);
     for (auto* a : wahl) if (a->id.startsWith("obj")) { const auto o = p.holeObjekt(); const String t = o.isEmpty() ? String("Eigenes") : o; if (a->c.getItemText(5) != t) { const int s = a->c.getSelectedId(); a->c.changeItemText(6, t); if (s == 6) a->c.setText(t, juce::dontSendNotification); } }
     if (p.profi) lfo.takt(); modAnzeige();

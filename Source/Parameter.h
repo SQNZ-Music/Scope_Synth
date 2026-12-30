@@ -98,7 +98,7 @@ inline const char* wahlHilfe(const juce::String& id) {
     if (id == "objb") return "Der zweite Körper für die Kreuzung.";
     if (id == "gitarre") return "Welche Gitarre: Saiten, Korpus, Tonabnehmer und Box ändern sich mit.";
     if (id == "strum") return "Akkorde wie auf der Gitarre anschlagen: einmal je Griff oder als Muster im Songtakt, solange du hältst.";
-    if (id == "strum_griff") return "Gitarre macht aus deinem Akkord einen echten Griff mit bis zu sechs Saiten. Sonst klingen genau deine Töne.";
+    if (id == "strum_griff") return "Gitarre macht aus deinem Akkord einen echten Griff mit bis zu sechs Saiten. Powerchord braucht nur eine Taste. Sonst klingen genau deine Töne.";
     if (id == "stimmen") return "Wie viele Noten gleichzeitig klingen dürfen.";
     if (id == "bend") return "Bereich des Pitchbend-Rads in Halbtönen.";
     if (id == "delay_zeit") return "Echozeit im Songtempo.";

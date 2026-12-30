@@ -80,7 +80,7 @@ private:
     struct Tab : juce::Component { Tab(ScopeEditor& x, int n) : e(x), nr(n) {} void paint(juce::Graphics&) override; void mouseDown(const juce::MouseEvent&) override; void mouseEnter(const juce::MouseEvent&) override { repaint(); } void mouseExit(const juce::MouseEvent&) override { repaint(); } ScopeEditor& e; int nr; };
     // Einfache Ansicht: Klaenge nach Art sortiert, ein Klick laedt
     struct PresetFeld : juce::Component { explicit PresetFeld(ScopeEditor& x) : e(x) {} void paint(juce::Graphics&) override; void mouseDown(const juce::MouseEvent&) override; void mouseMove(const juce::MouseEvent&) override; void mouseExit(const juce::MouseEvent&) override { unter = {-1, -1}; repaint(); }
-        juce::Rectangle<int> artFeld(int) const, klangFeld(int) const; std::vector<int> liste() const; ScopeEditor& e; int art = 0, bekannt = -1; juce::Point<int> unter{-1, -1}; };
+        juce::Rectangle<int> artFeld(int) const, klangFeld(int) const; std::vector<int> liste() const; void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override; void mouseDrag(const juce::MouseEvent&) override; int hoechstens() const; void rolle(float); float weg = 0; bool amBalken = false; ScopeEditor& e; int art = 0, bekannt = -1; juce::Point<int> unter{-1, -1}; };
     void timerCallback() override { aktualisiere(1.f / 40.f); }
     void male(juce::Graphics&); void setzeEngine(int); void presetMenue(); void speichern(); void ordne(); void ansicht(); void modMenue(const juce::String&); void modAnzeige();
     ScopeProcessor& p; Stil stil; Flaeche f{*this}; int engine = -1; juce::String hilfeText, letzteMeldung; float meldungRest = 0;

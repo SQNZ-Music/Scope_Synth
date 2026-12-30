@@ -56,7 +56,7 @@ cmake --build build --config Release
 
 ## Bedienen
 
-**Einfach** zeigt 112 Klänge nach Art sortiert und fünf Regler, die in jeder Engine dasselbe bedeuten:
+**Einfach** zeigt 173 Klänge nach Art sortiert und fünf Regler, die in jeder Engine dasselbe bedeuten:
 
 | Regler | links | rechts |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ Diese Regler verschieben den Klang nur, die Profi-Regler bleiben, wo sie sind. *
 - **Audio als Anregung:** Sidechain in der DAW auf den Synth legen, „Audio“ aufdrehen, Note halten.
 - **Talkbox:** Engine Stimme, „Körper“ ganz auf, „Anschlag“ auf null, „Audio“ aufdrehen, Note halten und den Vokal bewegen. Deine Sidechain-Spur spricht dann.
 - **Gitarre:** Ziehen über die Saiten ändert Ort und Härte des Anschlags. Jede der sechs Saiten kann nur einen Ton, der Synth verteilt deine Noten wie eine Greifhand. Mit „Stimmen: 1“ werden gebunden gespielte Töne zu Hammer-on und Pull-off.
-- **Strumming (Engines Gitarre und Saite):** Akkord greifen, der Synth macht daraus einen Gitarrengriff und schlägt die Saiten nacheinander an. „Abschlag“, „Aufschlag“ und „Ab und auf“ spielen einmal je Griff, die übrigen Muster laufen im Songtakt (4/4), solange du hältst. „Griff: Wie gespielt“ nimmt genau deine Töne. Der Griff braucht mindestens drei verschiedene Töne. Um Akkorde zu erkennen, sammelt der Synth 20 ms lang Tasten, so viel später setzt der Ton ein.
+- **Strumming (Engines Gitarre und Saite):** Akkord greifen, der Synth macht daraus einen Gitarrengriff und schlägt die Saiten nacheinander an. „Abschlag“, „Aufschlag“ und „Ab und auf“ spielen einmal je Griff, die übrigen Muster laufen im Songtakt (4/4), solange du hältst. „Griff: Wie gespielt“ nimmt genau deine Töne. Der Griff braucht mindestens drei verschiedene Töne. „Griff: Powerchord“ braucht nur eine Taste und ist für verzerrte Klänge gedacht. Um Akkorde zu erkennen, sammelt der Synth 20 ms lang Tasten, so viel später setzt der Ton ein.
 - **LFOs:** Sechs Stück mit je zwei Zielen und 15 Wellenformen, frei oder im Songtakt. **Rechtsklick auf einen Regler** verbindet ihn mit einem LFO oder dem Modulationsrad, ein weißer Punkt zeigt die Bewegung. In das Kurvenfeld kannst du eine eigene Wellenform zeichnen.
 - **Strich:** Der Ort entscheidet mit, welcher Teilton anspricht. Wie bei einer echten Saite kann statt des Grundtons ein Flageolett kommen.
 - **Doppelklick** auf einen Regler stellt die Vorgabe her.
