@@ -44,7 +44,13 @@ inline const Regler engineRegler[kEngines][6] = {
      {"ks3", "Trommel", 0.f, false, "Kippt zufällig einzelne Werte um. Aus der Saite wird Schritt für Schritt eine Trommel."},
      {"ks4", "Zweitsaite", 0.f, false, "Eine zweite Saite schwingt mit und tauscht Energie mit der ersten."},
      {"ks5", "Intervall", 0.f, true, "Abstand der zweiten Saite in Halbtönen."},
-     {"ks6", "Flirren", 0.f, false, "Lässt die Saitenlängen gegeneinander schwanken."}}};
+     {"ks6", "Flirren", 0.f, false, "Lässt die Saitenlängen gegeneinander schwanken."}},
+    {{"git1", "Saitenalter", .15f, false, "Links frisch aufgezogen und brillant, rechts alt und stumpf."},
+     {"git2", "Abdämpfen", 0.f, false, "Der Handballen liegt auf den Saiten: Palm Mute."},
+     {"git3", "Korpus", 0.f, true, "Links kleiner, rechts größer. Verschiebt die Resonanzen von Holz und Luft, bei E-Gitarren die der Box."},
+     {"git4", "Mitschwingen", .3f, false, "Freie Saiten klingen leise mit, wenn ein passender Ton gespielt wird."},
+     {"git5", "Verstärker", 0.f, false, "E-Gitarren laufen immer über den Verstärker, von sauber bis High Gain. Akustische werden beim Aufdrehen abgenommen."},
+     {"git6", "Spielgeräusch", .3f, false, "Plektrum, Finger und das Quietschen beim Rutschen über umsponnene Saiten."}}};
 
 inline const Regler allgemein[] = {
     {"m_charakter", "Charakter", 0.f, true, "Links klingt es vertraut und stimmig wie ein bekanntes Instrument, rechts fremd und wild. Mitte: wie gespeichert."},
@@ -90,6 +96,7 @@ inline const Regler* finde(const juce::String& id) {
 inline const char* wahlHilfe(const juce::String& id) {
     if (id == "obja") return "Der Körper, den du spielst. Eigenes ist dein analysiertes Sample.";
     if (id == "objb") return "Der zweite Körper für die Kreuzung.";
+    if (id == "gitarre") return "Welche Gitarre: Saiten, Korpus, Tonabnehmer und Box ändern sich mit.";
     if (id == "strum") return "Akkorde wie auf der Gitarre anschlagen: einmal je Griff oder als Muster im Songtakt, solange du hältst.";
     if (id == "strum_griff") return "Gitarre macht aus deinem Akkord einen echten Griff mit bis zu sechs Saiten. Sonst klingen genau deine Töne.";
     if (id == "stimmen") return "Wie viele Noten gleichzeitig klingen dürfen.";
@@ -100,7 +107,7 @@ inline const char* wahlHilfe(const juce::String& id) {
     if (id.endsWith("form")) return "Verlauf der Bewegung.";
     return "";
 }
-inline juce::StringArray engineNamen() { return {"Zeitkristall", U("Gedächtnis"), "Objekt", "Geometrie", "Stimme", "Saite"}; }
+inline juce::StringArray engineNamen() { return {"Zeitkristall", U("Gedächtnis"), "Objekt", "Geometrie", "Stimme", "Saite", "Gitarre"}; }
 inline juce::StringArray objektNamen() { return {"Klangschale", "Stahlstab", "Holzblock", "Gong", "Weinglas", "Eigenes"}; }
 // Kennung zu jedem Ziel ab 7; leer, wo kein eigener Regler dahintersteht
 inline const char* const zielId[kZiele] = {"", "", "", "", "", "", "", "ort", "abkling", "cut", "", "", "rauschen", "strich", "schlag", "haerte", "extern", "hell", "env_a", "env_d", "env_s", "env_r", "reso", "filthuelle", "drive", "delay", "delay_fb", "hall", "hall_groesse", "gleiten", "m_charakter", "m_farbe", "m_laenge", "m_bewegung", "m_raum", "lfo1_tempo", "lfo2_tempo", "lfo3_tempo", "lfo4_tempo", "lfo5_tempo", "lfo6_tempo"};
@@ -112,6 +119,7 @@ inline int zielNr(const juce::String& id, int engine) {
     for (int i = 0; i < 6; ++i) if (id == engineRegler[engine][i].id) return i + 1;
     if (id == "laut") return 11; for (int i = 7; i < kZiele; ++i) if (id == zielId[i]) return i; return 0;
 }
+inline juce::StringArray gitarrenNamen() { return {"Nylon", "Western", "Jazz", "Single Coil", "Humbucker"}; }
 inline juce::StringArray strumNamen() { return {"Aus", "Abschlag", "Aufschlag", "Ab und auf", "Viertel", "Achtel", "Pop", "Folk", "Ballade", "Reggae", "Funk", "Zupfen", "Zupfen schnell"}; }
 inline juce::StringArray syncNamen() { return {"Frei", "8 Takte", "4 Takte", "2 Takte", "1 Takt", "1/2", "1/4", "1/4 T", "1/8", "1/8 T", "1/16", "1/16 T", "1/32"}; }
 inline juce::StringArray formNamen() { return {"Sinus", "Dreieck", U("Säge ab"), "Rechteck", "Zufall", "Weicher Zufall", U("Säge auf"), "Puls", "Zupfer", "Anschwellen", "Treppe", U("Hüpfball"), "Herzschlag", "Doppelwelle", "Gezeichnet"}; }

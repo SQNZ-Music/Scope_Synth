@@ -12,8 +12,9 @@ const Farben& farben(int e) {
         {Colour(0xff0d6a56), Colour(0xffe2f9e6), Colour(0xff053429), Colour(0xff45cfa3)},   // Gruenspan
         {Colour(0xffebb3d7), Colour(0xff3c0f3b), Colour(0xffc98ab9), Colour(0xfff19ed3)},
         {Colour(0xfff2c02e), Colour(0xff2e1d02), Colour(0xffc48d0a), Colour(0xfff7cf56)},
-        {Colour(0xffe8e2d4), Colour(0xff1c1a17), Colour(0xffcf4327), Colour(0xffe8e2d4)}};  // Papier mit schwarzem und rotem Faden   // Sonnengelb mit dunkler Tinte  // Rosa mit dunkler Tinte
-    return f[juce::jlimit(0, 5, e)];
+        {Colour(0xffe8e2d4), Colour(0xff1c1a17), Colour(0xffcf4327), Colour(0xffe8e2d4)},
+        {Colour(0xff7fc3e6), Colour(0xff0b2233), Colour(0xff4c97bf), Colour(0xff8ccff0)}};  // Papier mit schwarzem und rotem Faden   // Sonnengelb mit dunkler Tinte  // Rosa mit dunkler Tinte
+    return f[juce::jlimit(0, 6, e)];
 }
 static float mix(float a, float b, float t) { return a + (b - a) * t; }
 
@@ -75,7 +76,7 @@ Auswahl::Auswahl(ScopeProcessor& p, Stil& st, const String& i, const String& n) 
     c.setLookAndFeel(&stil); c.setTitle(name); addAndMakeVisible(c); c.addMouseListener(this, true); bindung = std::make_unique<juce::ComboBoxParameterAttachment>(*par, c);
 }
 void Auswahl::resized() { auto r = getLocalBounds(); if (name.isNotEmpty()) r.removeFromBottom(21); c.setBounds(r.withSizeKeepingCentre(r.getWidth(), 30)); }
-void Auswahl::paint(Graphics& g) { if (name.isEmpty()) return; g.setFont(stil.text(15)); g.setColour(id.startsWith("obj") || id.startsWith("strum") ? farben(stil.engine).tinte : cLeise); g.drawFittedText(name, getLocalBounds().removeFromBottom(19), Justification::centred, 1, .8f); }
+void Auswahl::paint(Graphics& g) { if (name.isEmpty()) return; g.setFont(stil.text(15)); g.setColour(id.startsWith("obj") || id.startsWith("strum") || id == "gitarre" ? farben(stil.engine).tinte : cLeise); g.drawFittedText(name, getLocalBounds().removeFromBottom(19), Justification::centred, 1, .8f); }
 void Auswahl::mouseEnter(const juce::MouseEvent&) { if (hilfe) hilfe(U(wahlHilfe(id))); }
 void Auswahl::mouseExit(const juce::MouseEvent&) { if (hilfe) hilfe({}); }
 
@@ -86,7 +87,7 @@ Buehne::Buehne(ScopeProcessor& pr, Stil& s) : p(pr), stil(s), zeit(juce::Image::
 }
 void Buehne::resized() {}
 float Buehne::wertVon(const char* id) const { return p.apvts.getRawParameterValue(id)->load(); }
-std::pair<const char*, const char*> Buehne::achsen() const { switch (engine) { case 0: return {"zeit2", "zeit1"}; case 2: return {"obj4", "obj3"}; case 3: return {"geo2", "geo1"}; case 4: return {"stim1", "stim2"}; case 5: return {"ks1", "ks2"}; default: return {nullptr, nullptr}; } }
+std::pair<const char*, const char*> Buehne::achsen() const { switch (engine) { case 0: return {"zeit2", "zeit1"}; case 2: return {"obj4", "obj3"}; case 3: return {"geo2", "geo1"}; case 4: return {"stim1", "stim2"}; case 5: return {"ks1", "ks2"}; case 6: return {"ort", "haerte"}; default: return {nullptr, nullptr}; } }
 
 void Buehne::zeile(const Bild& x) { // eine Zeitzeile: Wellenfeld ueber dem Ort
     const auto& f = farben(0); juce::Image::BitmapData d(zeit, 0, zeitPos, ZB, 1, juce::Image::BitmapData::writeOnly); const float dichte = 1 + 3 * wertVon("zeit3"); float spitze = .12f; float v[ZB];
@@ -105,7 +106,7 @@ void Buehne::takt(int e, float dt) {
 }
 void Buehne::paint(Graphics& g) {
     const auto& f = farben(engine); Path k; k.addRoundedRectangle(getLocalBounds().toFloat(), 8); g.reduceClipRegion(k); g.fillAll(f.buehne);
-    switch (engine) { case 0: malZeit(g); break; case 1: malMaterial(g); break; case 2: malObjekt(g); break; case 3: malRaum(g); break; case 4: malStimme(g); break; default: malSaite(g); }
+    switch (engine) { case 0: malZeit(g); break; case 1: malMaterial(g); break; case 2: malObjekt(g); break; case 3: malRaum(g); break; case 4: malStimme(g); break; case 5: malSaite(g); break; default: malGitarre(g); }
     if (engine != 1) griff(g);
     if (hinweis.isNotEmpty()) { // Erklaerung zum Regler unter der Maus
         const auto ft = stil.text(16.5f); juce::AttributedString t; t.append(hinweis, ft, f.buehne); juce::TextLayout l; l.createLayout(t, 500); auto r = juce::Rectangle<float>(l.getWidth() + 28, l.getHeight() + 20).withX(12).withBottomY(float(getHeight()) - 12); g.setColour(f.tinte); g.fillRoundedRectangle(r, 6); l.draw(g, r.reduced(14, 10)); }
@@ -114,7 +115,7 @@ void Buehne::paint(Graphics& g) {
 }
 void Buehne::griff(Graphics& g) {
     const auto a = achsen(); if (!a.first) return; auto n = [&](const char* id) { auto* q = p.apvts.getParameter(id); return q->getValue(); }; const auto& f = farben(engine);
-    const juce::Point<float> c(mix(16, float(getWidth()) - 16, n(a.first)), mix(float(getHeight()) - 16, 16, n(a.second))); const float al = maus.x >= 0 || malt ? 1.f : .55f; g.setColour(f.tinte.withAlpha(al)); g.drawEllipse(juce::Rectangle<float>(18, 18).withCentre(c), 2.2f);
+    const juce::Point<float> c(engine == Klampfe ? steg().x - n(a.first) * steg().x * .5f : mix(16, float(getWidth()) - 16, n(a.first)), mix(float(getHeight()) - 16, 16, n(a.second))); const float al = maus.x >= 0 || malt ? 1.f : .55f; g.setColour(f.tinte.withAlpha(al)); g.drawEllipse(juce::Rectangle<float>(18, 18).withCentre(c), 2.2f);
     if (maus.x >= 0) { g.setColour(f.tinte.withAlpha(.35f)); g.drawHorizontalLine(int(c.y), 0, c.x - 10); g.drawVerticalLine(int(c.x), c.y + 10, float(getHeight())); }
 }
 void Buehne::malZeit(Graphics& g) {
@@ -192,10 +193,31 @@ void Buehne::malSaite(Graphics& g) { // Eine Periode der Schleife, zum Ring gebo
             if (bu[s] <= 0) { g.setColour(f.tinte); g.drawText(bu[s] < 0 ? U("×") : String("o"), juce::Rectangle<float>(20, 18).withCentre({x, k.getY() - 13}), Justification::centred); } else { g.setColour(f.tief); g.fillEllipse(juce::Rectangle<float>(17, 17).withCentre({x, k.getY() + 31.f * (float(bu[s] - ab) + .5f)})); } } }
     const float d = uhr * .15f; if (zw > .01f) ring(b.x, H * .19f, H * .13f, 2.4f, f.tief, -d); ring(b.q, H * (zw > .01f ? .345f : .30f), H * .15f, 3.2f, f.tinte, d);
 }
+void Buehne::malGitarre(Graphics& g) { // Kopf links, Korpus rechts; der Griff zeigt, wo und wie hart angeschlagen wird
+    const auto& f = farben(6); const float H = float(getHeight()), xs = steg().x, cy = steg().y, hoch = 74, spr = hoch / 5; const int m = juce::jlimit(0, kGitarren - 1, int(wertVon("gitarre") + .5f)); const bool el = gitarren[m].elektrisch; const float gr = 1 + .10f * wertVon("git3");
+    auto bx = [&](float t) { return xs * std::pow(2.f, -t / 12.f); };            // Bundlage: gleichstufig vom Sattel (links, x = 0) aus gespiegelt
+    auto X = [&](float bund) { return xs - bx(bund); };
+    // Korpus
+    Path k; if (!el || m == 2) { const float a = xs - 172, o = 118 * gr, u = 150 * gr; k.startNewSubPath(a, cy - 40); k.cubicTo(a + 4, cy - o, a + 96, cy - o - 8, a + 128, cy - 92 * gr); k.cubicTo(a + 160, cy - 84 * gr, a + 178, cy - u, a + 262, cy - u); k.cubicTo(a + 366, cy - u, a + 372, cy + u, a + 262, cy + u); k.cubicTo(a + 178, cy + u, a + 160, cy + 84 * gr, a + 128, cy + 92 * gr); if (m == 2) { k.cubicTo(a + 100, cy + 96, a + 60, cy + 88, a + 66, cy + 44); k.lineTo(a, cy + 44); } else k.cubicTo(a + 96, cy + o + 8, a + 4, cy + o, a, cy + 40); k.closeSubPath(); }
+    else { const float a = xs - 188; k.startNewSubPath(a + 30, cy - 42); k.cubicTo(a + 10, cy - 70, a - 40, cy - 118, a - 14, cy - 132); k.cubicTo(a + 40, cy - 146, a + 60, cy - 92, a + 120, cy - 100); k.cubicTo(a + 190, cy - 128, a + 330, cy - 150, a + 326, cy - 6); k.cubicTo(a + 324, cy + 140, a + 210, cy + 142, a + 130, cy + 108); k.cubicTo(a + 80, cy + 90, a + 62, cy + 124, a + 26, cy + 112); k.cubicTo(a + 6, cy + 102, a + 40, cy + 62, a + 34, cy + 42); k.closeSubPath(); }
+    g.setColour(f.tief); g.fillPath(k); g.setColour(f.tinte); g.strokePath(k, juce::PathStrokeType(3));
+    if (m < 2) { const float R = 40 * gr; const juce::Point<float> c(xs - 92, cy); g.fillEllipse(juce::Rectangle<float>(2 * R, 2 * R).withCentre(c)); g.setColour(f.tinte.withAlpha(.6f)); g.drawEllipse(juce::Rectangle<float>(2 * R + 16, 2 * R + 16).withCentre(c), 2); }
+    else if (m == 2) for (float s : {-1.f, 1.f}) { Path q; q.startNewSubPath(xs - 20, cy + s * 62); q.cubicTo(xs - 44, cy + s * 70, xs + 6, cy + s * 96, xs - 20, cy + s * 108); g.setColour(f.tinte); g.strokePath(q, juce::PathStrokeType(6, juce::PathStrokeType::curved, juce::PathStrokeType::rounded)); }
+    // Hals und Buende
+    const float halsEnde = m < 2 ? xs - 92 - 40 * gr - 10 : xs * (1 - .235f) - 18; g.setColour(f.tinte); g.fillRoundedRectangle(-8, cy - hoch / 2 - 9, halsEnde + 10, hoch + 18, 4); g.setColour(f.buehne.withAlpha(.45f)); for (int b = 1; b <= 22; ++b) if (X(float(b)) < halsEnde - 3) g.fillRect(X(float(b)) - 1, cy - hoch / 2 - 9, 2.f, hoch + 18);
+    g.setColour(f.buehne.withAlpha(.5f)); for (int b : {3, 5, 7, 9, 15, 17}) g.fillEllipse(juce::Rectangle<float>(7, 7).withCentre({(X(float(b)) + X(float(b - 1))) / 2, cy})); for (float s : {-1.f, 1.f}) g.fillEllipse(juce::Rectangle<float>(7, 7).withCentre({(X(12) + X(11)) / 2, cy + s * spr}));
+    if (el) { g.setColour(f.tinte); auto ta = [&](float lage, float br) { g.fillRoundedRectangle(juce::Rectangle<float>(br, hoch + 16).withCentre({xs * (1 - lage), cy}), 4); }; if (m == 2) ta(.235f, 24); else if (m == 3) { ta(.235f, 13); ta(.150f, 13); ta(.075f, 13); } else { ta(.235f, 26); ta(.095f, 26); } }
+    g.setColour(f.tinte); g.fillRoundedRectangle(juce::Rectangle<float>(13, hoch + (el ? 14.f : 54.f)).withCentre({xs + 4, cy}), 3);
+    // Saiten, tiefe E unten wie beim Blick auf die eigene Gitarre
+    for (int s = 0; s < kSaiten; ++s) { const float y = cy + hoch / 2 - spr * float(s); const int bu = p.synth.bundAnzeige[s].load(); const float x0 = bu > 0 ? X(float(bu)) : 0, laut = stille < .5f ? p.synth.saitenLaut[s].load() : 0; blitz[s] += .5f * (std::min(1.f, 14 * laut) - blitz[s]); const float a = 5.5f * blitz[s];
+        for (int d = -1; d <= 1; ++d) { if (d && a < .3f) continue; Path q; q.startNewSubPath(0, y); q.lineTo(x0, y); const float h = d == 0 ? a * .3f * std::sin(uhr * 70 + float(s)) : a * float(d); q.quadraticTo((x0 + xs) / 2, y + 2 * h, xs + 3, y); const bool aufHals = true; juce::ignoreUnused(aufHals); g.setColour((d ? cText.withAlpha(.4f) : cText)); g.strokePath(q, juce::PathStrokeType((d ? .8f : 1.f) * (2.9f - .32f * float(s)))); }
+        if (bu > 0) { g.setColour(Colour(0xffff6a3d)); g.fillEllipse(juce::Rectangle<float>(15, 15).withCentre({(X(float(bu)) + X(float(bu - 1))) / 2, y})); } }
+    juce::ignoreUnused(H);
+}
 void Buehne::wirke(const juce::MouseEvent& e) {
     if (engine == 1) { const float sp = klemm(e.position.x / float(getWidth()), 0, 1) * kSpalten - .5f, ze = (1 - klemm(e.position.y / float(getHeight()), 0, 1)) * kZeilen - .5f; auto& m = p.synth.material;
         if (e.mods.isRightButtonDown() || e.mods.isAltDown()) { for (int z = std::max(0, int(ze) - 4); z < std::min(kZeilen, int(ze) + 5); ++z) for (int s = std::max(0, int(sp) - 3); s < std::min(kSpalten, int(sp) + 4); ++s) m.setze(z, s, m.lies(z, s) * .6f); } else m.verletze(ze, sp, .3f, 1.7f, 1.1f); }
-    else { const auto a = achsen(); auto s = [&](const char* id, float v) { p.apvts.getParameter(id)->setValueNotifyingHost(klemm(v, 0, 1)); }; s(a.first, (e.position.x - 16) / float(getWidth() - 32)); s(a.second, 1 - (e.position.y - 16) / float(getHeight() - 32)); }
+    else { const auto a = achsen(); auto s = [&](const char* id, float v) { p.apvts.getParameter(id)->setValueNotifyingHost(klemm(v, 0, 1)); }; s(a.first, engine == Klampfe ? (steg().x - e.position.x) / (steg().x * .5f) : (e.position.x - 16) / float(getWidth() - 32)); s(a.second, 1 - (e.position.y - 16) / float(getHeight() - 32)); }
     maus = e.position;
 }
 void Buehne::mouseDown(const juce::MouseEvent& e) { malt = true; if (engine != 1) { const auto a = achsen(); p.apvts.getParameter(a.first)->beginChangeGesture(); p.apvts.getParameter(a.second)->beginChangeGesture(); } wirke(e); }
@@ -238,13 +260,14 @@ void LfoFeld::mouseDrag(const juce::MouseEvent& e) { if (zeichnet) zeichne(e); }
 // ================================================================ Editor
 void ScopeEditor::Tab::paint(Graphics& g) {
     const auto& f = farben(nr); const bool an = e.engine == nr; auto r = getLocalBounds().toFloat(); g.setColour(an ? f.buehne : isMouseOver() ? Colour(0xff2d3038) : cFlaeche); g.fillRoundedRectangle(r, 8);
-    const Colour t = an ? f.tinte : cText; const char* unter[] = {"Der Takt erzeugt den Ton", "Dein Spiel hinterlässt Spuren", "Aus Samples werden Körper", "Trommeln in fremden Räumen", "Alles kann singen", "Karplus-Strong, die weiterlebt"};
+    const Colour t = an ? f.tinte : cText; const char* unter[] = {"Der Takt erzeugt den Ton", "Dein Spiel hinterlässt Spuren", "Aus Samples werden Körper", "Trommeln in fremden Räumen", "Alles kann singen", "Karplus-Strong, die weiterlebt", "Saiten, Holz, Tonabnehmer, Amp"};
     g.setColour(an ? f.tinte : f.akzent); const auto z = r.removeFromLeft(58).withSizeKeepingCentre(30, 30); const juce::PathStrokeType st(2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
     if (nr == 0) for (int i = 0; i < 4; ++i) { Path p; const float y = z.getY() + 3 + 8 * float(i), o = i == 2 ? 5.f : 0.f; for (int k = 0; k <= 20; ++k) { const float x = z.getX() + float(k) * 1.5f, yy = y + 2.6f * std::sin((float(k) + o) * .63f); k ? p.lineTo(x, yy) : p.startNewSubPath(x, yy); } g.strokePath(p, st); }
     else if (nr == 1) { Path p; p.startNewSubPath(z.getX(), z.getY() + 9); p.lineTo(z.getX() + 11, z.getY() + 9); p.lineTo(z.getX() + 15, z.getY() + 24); p.lineTo(z.getX() + 19, z.getY() + 4); p.lineTo(z.getX() + 22, z.getY() + 13); p.lineTo(z.getRight(), z.getY() + 13); g.strokePath(p, st); }
     else if (nr == 2) for (int i = 0; i < 3; ++i) { Path p; for (int k = 0; k <= 40; ++k) { const float a = 2 * kPi * float(k) / 40, R = (15 - 5 * float(i)) * (1 + .16f * std::sin(3 * a + .5f)); const juce::Point<float> q(z.getCentreX() + R * std::cos(a), z.getCentreY() + R * std::sin(a)); k ? p.lineTo(q) : p.startNewSubPath(q); } g.strokePath(p, st); }
     else if (nr == 4) { for (float x : {-8.f, 8.f}) g.fillEllipse(juce::Rectangle<float>(6, 6).withCentre({z.getCentreX() + x, z.getY() + 6})); g.fillRoundedRectangle(juce::Rectangle<float>(18, 13).withCentre({z.getCentreX(), z.getY() + 21}), 6.5f); }
     else if (nr == 5) { Path p; for (int k = 0; k <= 90; ++k) { const float a = 2 * kPi * float(k) / 90, R = 11.5f + 2.6f * std::sin(7 * a); const juce::Point<float> q(z.getCentreX() + R * std::cos(a), z.getCentreY() + R * std::sin(a)); k ? p.lineTo(q) : p.startNewSubPath(q); } p.closeSubPath(); g.strokePath(p, st); }
+    else if (nr == 6) { Path p; p.addEllipse(z.getX(), z.getY() + 11, 18, 18); p.addEllipse(z.getX() + 10, z.getY() + 7, 13, 13); g.fillPath(p); g.drawLine(z.getX() + 16, z.getY() + 14, z.getRight() - 1, z.getY() + 1, 4); g.setColour(an ? f.buehne : cFlaeche); g.fillEllipse(z.getX() + 9, z.getY() + 13, 7, 7); }
     else { g.drawEllipse(z.reduced(1), 2.2f); for (int i = 1; i < 4; ++i) { const float R = 13.f * std::tanh(float(i) * .75f); for (int k = 0; k < 4 * i; ++k) { const float a = 2 * kPi * float(k) / float(4 * i) + float(i) * .4f, d = 2.6f - .5f * float(i); g.fillEllipse(z.getCentreX() + R * std::cos(a) - d, z.getCentreY() + R * std::sin(a) - d, 2 * d, 2 * d); } } }
     auto tx = r.withTrimmedRight(8).toNearestInt(); g.setColour(t); g.setFont(e.stil.gross(17)); g.drawText(engineNamen()[nr], tx.removeFromTop(getHeight() / 2 + 3).withTrimmedBottom(2), Justification::bottomLeft); g.setColour(an ? f.tinte.withAlpha(.9f) : cLeise); g.setFont(e.stil.text(14)); g.drawFittedText(U(unter[nr]), tx.withTrimmedTop(2), Justification::topLeft, 1, .8f);
 }
@@ -254,7 +277,8 @@ void ScopeEditor::Tab::mouseDown(const juce::MouseEvent&) {
         "Der Umriss ist der klingende Körper, rechts stehen seine Teiltöne. Zieh ein eigenes Sample hierher, um einen neuen zu bauen.",
         "Die Punkte sind das Fell einer Trommel. Zieh nach oben für mehr Dimensionen, zur Seite für mehr Krümmung.",
         "Links der Rachen, rechts das Gesicht dazu. Zieh zur Seite für den Vokal, nach oben für einen Riesen, nach unten für ein Insekt.",
-        "Der Ring ist eine Schwingung der Saite. Zieh nach oben für mehr Leben, zur Seite für anderes Material. Rechts schaltest du das Strumming ein."};
+        "Der Ring ist eine Schwingung der Saite. Zieh nach oben für mehr Leben, zur Seite für anderes Material. Rechts schaltest du das Strumming ein.",
+        "Zieh über die Saiten: nach links zum Hals klingt es weich, rechts am Steg scharf. Nach oben schlägst du härter an."};
     e.p.setze("engine", float(nr)); e.p.meldung = U(was[nr]); e.aktualisiere(0); }
 
 juce::Rectangle<int> ScopeEditor::PresetFeld::artFeld(int i) const { const int b = (getWidth() - 11 * 6) / 12; return {i * (b + 6), 0, b, 32}; }
@@ -277,7 +301,7 @@ ScopeEditor::ScopeEditor(ScopeProcessor& pr) : AudioProcessorEditor(pr), p(pr), 
     for (int i = 0; i < kEngines; ++i) f.addAndMakeVisible(tabs.add(new Tab(*this, i))); f.addAndMakeVisible(buehne);
     auto hi = [this](const String& s) { hilfeText = s; };
     for (auto* id : {"schlag", "haerte", "rauschen", "strich", "extern", "ort", "abkling", "hell", "env_a", "env_d", "env_s", "env_r", "cut", "reso", "filthuelle", "stimmen", "gleiten", "bend", "rad_tiefe", "strum_zeit", "drive", "delay", "delay_fb", "hall", "hall_groesse", "laut"}) { auto* k = klein.add(new Knopf(p, stil, id, false)); k->hilfe = hi; f.addAndMakeVisible(k); }
-    const char* w[][2] = {{"rad_ziel", "Ziel"}, {"delay_zeit", "Echozeit"}, {"obja", "Körper A"}, {"objb", "Körper B"}, {"strum", "Strumming"}, {"strum_griff", "Griff"}};
+    const char* w[][2] = {{"rad_ziel", "Ziel"}, {"delay_zeit", "Echozeit"}, {"obja", "Körper A"}, {"objb", "Körper B"}, {"strum", "Strumming"}, {"strum_griff", "Griff"}, {"gitarre", "Modell"}};
     for (auto& x : w) { auto* a = wahl.add(new Auswahl(p, stil, x[0], U(x[1]))); a->hilfe = hi; f.addAndMakeVisible(a); }
     for (auto* id : {"m_charakter", "m_farbe", "m_laenge", "m_bewegung", "m_raum"}) { auto* k = makro.add(new Knopf(p, stil, id, true)); k->hilfe = hi; f.addAndMakeVisible(k); }
     f.addAndMakeVisible(presetFeld); f.addAndMakeVisible(lfo); lfo.hilfe = hi; lfo.waehle(0);
@@ -297,7 +321,7 @@ ScopeEditor::~ScopeEditor() { stopTimer(); for (auto* k : klein) k->s.setLookAnd
 void ScopeEditor::ordne() {
     einfach.setBounds(204, 14, 76, 34); profi.setBounds(284, 14, 70, 34); for (int i = 0; i < 5; ++i) makro[i]->setBounds(16 + i * 1168 / 5 + 48, 412, 1168 / 5 - 96, 116); presetFeld.setBounds(16, 546, 1168, 212);
     zurueck.setBounds(372, 14, 34, 34); preset.setBounds(410, 14, 316, 34); vor.setBounds(730, 14, 34, 34); sichern.setBounds(774, 14, 104, 34);
-    { constexpr int folge[kEngines] = {0, 5, 4, 2, 3, 1}; for (int i = 0; i < kEngines; ++i) tabs[folge[i]]->setBounds(16, 64 + i * 56, 250, 48); } buehne.setBounds(276, 64, 908, 328);
+    { constexpr int folge[kEngines] = {0, 6, 5, 4, 2, 3, 1}; for (int i = 0; i < kEngines; ++i) tabs[folge[i]]->setBounds(16, 64 + i * 328 / 7 + 0, 250, 42); } buehne.setBounds(276, 64, 908, 328);
     auto knopf = [&](const String& id) -> juce::Component* { for (auto* k : klein) if (k->id == id) return k; for (auto* a : wahl) if (a->id == id) return a; return nullptr; };
     gruppen.clear(); auto reihe = [&](int y, int h, std::initializer_list<std::pair<const char*, std::initializer_list<const char*>>> gs, int x0, int x1) {
         const int luft = 10; float eh = 0; for (auto& g : gs) for (auto* id : g.second) eh += dynamic_cast<Auswahl*>(knopf(id)) ? 1.5f : 1.f; const float br = (float(x1 - x0) - float(luft) * float(gs.size() - 1) - 12.f * float(gs.size())) / eh; float x = float(x0);
@@ -305,7 +329,7 @@ void ScopeEditor::ordne() {
     reihe(404, 122, {{"Anregung", {"schlag", "haerte", "rauschen", "strich", "extern", "ort"}}}, 736, 1184);
     reihe(536, 106, {{"Körper", {"abkling", "hell"}}, {"Hüllkurve", {"env_a", "env_d", "env_s", "env_r"}}, {"Filter", {"cut", "reso", "filthuelle"}}, {"Spiel", {"stimmen", "gleiten", "bend"}}}, 16, 1184);
     reihe(652, 106, {{"Modrad", {"rad_tiefe", "rad_ziel"}}, {"Effekte", {"drive", "delay", "delay_zeit", "delay_fb", "hall", "hall_groesse"}}}, 616, 1184); lfo.setBounds(16, 652, 590, 106);
-    knopf("laut")->setBounds(1108, 2, 76, 58); knopf("strum")->setBounds(1026, 74, 148, 54); knopf("strum_griff")->setBounds(1026, 134, 148, 54); knopf("strum_zeit")->setBounds(1050, 194, 100, 74);
+    knopf("laut")->setBounds(1108, 2, 76, 58); knopf("strum")->setBounds(1026, 74, 148, 54); knopf("strum_griff")->setBounds(1026, 134, 148, 54); knopf("strum_zeit")->setBounds(1050, 194, 100, 74); knopf("gitarre")->setBounds(1026, 74, 148, 54);
     tasten.setBounds(16, 768, 1168, 66); tasten.setKeyWidth(1168.f / 50.f); // C1 bis C8: 50 weisse Tasten
     sample.setBounds(850, 74, 134, 32); frost.setBounds(828, 74, 110, 32); altern.setBounds(944, 74, 90, 32); neu.setBounds(1040, 74, 134, 32);
     knopf("obja")->setBounds(826, 330, 170, 54); knopf("objb")->setBounds(1002, 330, 170, 54); sample.setBounds(1040, 74, 134, 32);
@@ -319,8 +343,8 @@ void ScopeEditor::setzeEngine(int e) {
 }
 void ScopeEditor::ansicht() {
     const bool pf = p.profi; einfach.setToggleState(!pf, juce::dontSendNotification); profi.setToggleState(pf, juce::dontSendNotification);
-    for (auto* k : klein) k->setVisible(k->id == "strum_zeit" ? engine == Saite : pf || k->id == "laut"); for (auto* k : gross) k->setVisible(pf); for (auto* k : makro) k->setVisible(!pf); presetFeld.setVisible(!pf); lfo.setVisible(pf);
-    for (auto* a : wahl) { a->setVisible(a->id.startsWith("strum") ? engine == Saite : a->id == "obja" ? engine == 2 || engine == 4 : a->id == "objb" ? engine == 2 : pf); if (a->id == "obja") a->setBounds(engine == 4 ? 1002 : 826, 330, 170, 54); } f.repaint();
+    for (auto* k : klein) k->setVisible(k->id == "strum_zeit" ? engine == Saite || engine == Klampfe : pf || k->id == "laut"); for (auto* k : gross) k->setVisible(pf); for (auto* k : makro) k->setVisible(!pf); presetFeld.setVisible(!pf); lfo.setVisible(pf);
+    for (auto* a : wahl) { a->setVisible(a->id == "gitarre" ? engine == Klampfe : a->id.startsWith("strum") ? engine == Saite || engine == Klampfe : a->id == "obja" ? engine == 2 || engine == 4 : a->id == "objb" ? engine == 2 : pf); if (a->id == "obja") a->setBounds(engine == 4 ? 1002 : 826, 330, 170, 54); if (a->id.startsWith("strum")) a->setTopLeftPosition(1026, (engine == Klampfe ? 130 : 74) + (a->id == "strum" ? 0 : 56)); } for (auto* k : klein) if (k->id == "strum_zeit") k->setTopLeftPosition(1050, engine == Klampfe ? 246 : 194); f.repaint();
 }
 void ScopeEditor::modMenue(const String& id) { // Rechtsklick: Regler mit einem LFO verbinden
     const int zi = zielNr(id, engine); if (zi <= 0) return; auto w = [this](const String& q) { return p.apvts.getRawParameterValue(q)->load(); }; juce::PopupMenu m; const auto n = zielNamen(engine); m.addSectionHeader(n[zi] + " bewegen mit"); bool ir = false;

@@ -15,7 +15,7 @@ constexpr int kMaxKette = 168;   // Massen je Stimme (Gedaechtnis)
 constexpr int kZeilen = 64, kSpalten = 64; // Material-Landkarte: Tonhoehe x Ort
 constexpr int kObjModen = 64, kObjekte = 6, kRestLen = 16384;
 
-enum Engine { Zeitkristall, Gedaechtnis, Objekt, Geometrie, Gesang, Saite, kEngines };
+enum Engine { Zeitkristall, Gedaechtnis, Objekt, Geometrie, Gesang, Saite, Klampfe, kEngines };
 constexpr int kLfo = 6, kKurve = 32, kRing = 16384;
 
 inline float klemm(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
@@ -41,7 +41,7 @@ struct Werte {
     float gleiten = 0; int stimmen = 8; float bend = 2;
     float drive = 0, delay = 0, delayFb = .4f, hall = 0, hallGroesse = .6f, laut = .7f;
     int delayZeit = 5;
-    int strum = 0, strumGriff = 1; float strumZeit = .4f;
+    int modell = 1, strum = 0, strumGriff = 1; float strumZeit = .4f;
     double bpm = 120;
     // Einfache Regler: verschieben die uebrigen Werte, ohne sie zu ueberschreiben
     float charakter = 0, farbe = 0, laenge = 0, bewegung = 0, raum = 0, trim = 0;

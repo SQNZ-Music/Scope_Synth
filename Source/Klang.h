@@ -4,6 +4,7 @@
 #include "Modell.h"
 #include "StimmTabelle.h"
 #include "Strum.h"
+#include "Gitarre.h"
 #include <complex>
 #include <cstring>
 
@@ -96,7 +97,7 @@ inline const ZielInfo& zielInfo(int z) {
         {&Werte::delay, 0, .5f}, {&Werte::delayFb, 0, .5f}, {&Werte::hall, 0, .5f}, {&Werte::hallGroesse, 0, .5f}, {&Werte::gleiten, 0, .5f}, {&Werte::charakter, -1, 1}, {&Werte::farbe, -1, 1}, {&Werte::laenge, -1, 1}, {&Werte::bewegung, 0, .5f}, {&Werte::raum, -1, 1}};
     return t[z >= 0 && z < 35 ? z : 0];
 }
-inline bool bipolar(int engine, int regler) { constexpr bool b[kEngines][6] = {{0, 0, 0, 0, 0, 1}, {0, 0, 0, 0, 0, 0}, {1, 1, 1, 0, 0, 0}, {0, 1, 0, 0, 0, 0}, {0, 1, 0, 0, 0, 0}, {0, 0, 0, 0, 1, 0}}; return b[engine][regler]; }
+inline bool bipolar(int engine, int regler) { constexpr bool b[kEngines][6] = {{0, 0, 0, 0, 0, 1}, {0, 0, 0, 0, 0, 0}, {1, 1, 1, 0, 0, 0}, {0, 1, 0, 0, 0, 0}, {0, 1, 0, 0, 0, 0}, {0, 0, 0, 0, 1, 0}, {0, 0, 1, 0, 0, 0}}; return b[engine][regler]; }
 
 struct alignas(32) Bank {        // Moden als parallele Felder, damit der Compiler vektorisieren kann
     float q[kModen], p[kModen], K[kModen], d[kModen], we[kModen], wl[kModen], wr[kModen], g[kModen], ia[kModen];
@@ -121,6 +122,8 @@ struct Stimme {
     // Saite
     float ring[2][kRing]{}; int rpos = 0; float rD[2]{}, rG = 0, rA = 0, rC = 0, rLp[2]{}, rDc[2]{}, rAx[2][4]{}, rAy[2][4]{}, leben = 0, kipp = 0, zweit = 0, dreh = 0, ringPh = 0, flirrPh = 0, flirr = 0, zupfNz[2]{};
     int zupfPos = 0; uint32_t zupfKeim = 1; float zupfOrt = .2f; bool matt = false;
+    // Gitarre
+    int saitenNr = 0, modell = 1; bool hammer = false; float gA[2]{}, gG[2]{}, gLp[2]{}, zupfLp[2]{}, zupfK = .5f, geraeusch = 0, dispF = 0, dispC = 0, tonab = .15f;
     // Gesang
     static constexpr int kSaenger = 5;
     float gp[kSaenger]{}, gInc[kSaenger]{}, gDrift[kSaenger]{}, gZiel[kSaenger]{}, gPegel[kSaenger]{}, gPan[kSaenger]{}, fy1[2][mund::nF]{}, fy2[2][mund::nF]{}, fA[2][mund::nF]{}, fB[2][mund::nF]{}, fC[2][mund::nF]{};
@@ -134,13 +137,13 @@ struct Stimme {
     bool aktiv() const { return zustand != Aus; }
 
     void starte(int nt, float ve, const Werte& w, float vonTon, const ObjektModell* a, const ObjektModell* bb, uint32_t t, bool weich) {
-        const bool neu = !aktiv() || engine != w.engine || weich == false;
+        const bool neu = !aktiv() || engine != w.engine || weich == false; hammer = !neu && engine == Klampfe && gehalten && note != nt && std::abs(note - nt) <= 5;
         note = nt; vel = ve; zielTon = float(nt); alter = t; gehalten = true;
         if (neu) {
             engine = w.engine; std::memset(static_cast<void*>(&b), 0, sizeof b);
             for (int i = 0; i < kMaxKette + 2; ++i) u[i] = v[i] = ep[i] = arbeit[i] = kf[i] = kz[i] = 0;
             ton = w.gleiten > 0 ? vonTon : zielTon; env = 0; takt = 0; sAlt = eAlt = 0; dc = dc2 = 0; umlauf = 0; N = 0; rissAn = false; rissUhr = 0;
-            std::memset(ring, 0, sizeof ring); std::memset(rAx, 0, sizeof rAx); std::memset(rAy, 0, sizeof rAy); for (int i = 0; i < 2; ++i) rLp[i] = rDc[i] = zupfNz[i] = 0; rpos = 0; ringPh = 0;
+            std::memset(ring, 0, sizeof ring); std::memset(rAx, 0, sizeof rAx); std::memset(rAy, 0, sizeof rAy); for (int i = 0; i < 2; ++i) rLp[i] = rDc[i] = zupfNz[i] = gLp[i] = zupfLp[i] = 0; dispF = 0; rpos = 0; ringPh = 0;
             ic1l = ic2l = ic1r = ic2r = 0; std::memset(fy1, 0, sizeof fy1); std::memset(fy2, 0, sizeof fy2); tilt[0] = tilt[1] = tilt2[0] = tilt2[1] = 0; nz = 0; haar = 0; laut = 0; bildUhr = 0; frisch = true;
         }
         oa = a; ob = bb;
@@ -150,6 +153,7 @@ struct Stimme {
         hitLen = std::max(2, int(fs * expo(1.f - h, .00006f, .009f)));
         hitAmp = w.schlag * w.schlag * (.15f + .85f * ve * ve);
         if (!neu && engine == Saite) for (auto& q : ring) for (float& x : q) x *= .35f;   // das Plektrum haelt die schwingende Saite kurz an
+        if (!neu && engine == Klampfe && !hammer) for (auto& q : ring) for (float& x : q) x *= .15f;
         matt = false; zupfPos = 0; zupfKeim = z.naechste(); zupfOrt = w.ort;
         restPos = 0; restAn = engine == Objekt && w.r[Objekt][5] > .001f;
         regler(w, 0.f, true);
@@ -177,6 +181,7 @@ struct Stimme {
         case Objekt: koerper(r, w, sg, dunkel); break;
         case Geometrie: raum(r, w, sg, dunkel, dt); break;
         case Saite: saite(r, w, dunkel, dt); break;
+        case Klampfe: gitarre(r, w); break;
         default: gesang(r, w, sg, dunkel, dt, sofort && frisch); break;
         }
         const float c = wert::cutoff(klemm(w.cut + w.filtHuelle * env, 0.f, 1.f));
@@ -382,6 +387,52 @@ struct Stimme {
         }
         norm = 1.f; spann = 0; n = 0;
     }
+    // Engine 7: Gitarrensaite als Wellenleiter fuer die Kraft am Steg. Zwei Schwingungsebenen mit eigener Daempfung ergeben
+    // den typischen doppelten Ausklang, ein Allpass die Steifigkeit, Anschlaglage und Plektrum die Form des Anstosses.
+    void gitarre(const float* r, const Werte& w) {
+        const auto& g = gitarren[modell]; const float bund = float(note - stimmung[saitenNr]), okt = std::log2(std::max(20.f, f0) / 82.4f);
+        const float lang = wert::t60(w.abkling) / wert::t60(.5f), hellF = std::pow(2.f, 3.2f * (w.hell - .6f));
+        float T0 = g.t0 * std::pow(2.f, -.32f * okt) * lang, Th = g.tH * std::pow(2.f, -.25f * okt) * hellF * std::pow(2.f, -4.2f * r[0]) * std::min(2.f, std::sqrt(lang));
+        if (r[1] > 0) { T0 *= std::pow(.22f / std::max(.22f, T0), std::pow(r[1], .7f)); Th *= std::pow(.035f / std::max(.035f, Th), std::pow(r[1], .6f)); }
+        if (zustand == Aus_kling) { const float a = .10f + 1.6f * w.rel * w.rel * w.rel * 4.f; T0 = std::min(T0, a); Th = std::min(Th, .4f * a); } // Finger geht von der Saite
+        if (matt) { T0 = std::min(T0, .09f); Th = std::min(Th, .03f); }
+        tonab = g.ta; geraeusch = r[5];
+        const float f = std::min(f0, .1f * fs) * (1.f + .010f * std::min(1.f, eAlt)), fh = std::max(5000.f, 2.2f * f), wh = 2 * kPi * std::min(fh, .45f * fs) / fs;   // harter Anschlag dehnt die Saite: Ton beginnt etwas hoeher
+        for (int s = 0; s < 2; ++s) {
+            const float fp = f * (s ? 1.00022f : .99985f), o = 2 * kPi * fp / fs, t = T0 * (s ? 1.5f : .42f);
+            const float G0 = std::pow(10.f, -3.f / (fp * t)), Gh = std::min(.9999f * G0, std::pow(10.f, -3.f / (fp * std::min(.62f * Th, t)))), q = (Gh / G0) * (Gh / G0);
+            const float p = (std::cos(o) - q * std::cos(wh)) / std::max(1e-5f, 1 - q); gA[s] = klemm(p - std::sqrt(std::max(0.f, p * p - 1)), 0.f, .94f);
+            const float lpPh = std::atan2(gA[s] * std::sin(o), 1 - gA[s] * std::cos(o)), lpAbs = (1 - gA[s]) / std::sqrt(1 - 2 * gA[s] * std::cos(o) + gA[s] * gA[s]); gG[s] = std::min(.99999f, G0 / lpAbs);
+            auto ap = [](float wn, float c) { return wn - 2 * std::atan2(c * std::sin(wn), 1 + c * std::cos(wn)); };
+            if (!s && std::abs(f / std::max(1.f, dispF) - 1) > .004f) { // Allpass so einstellen, dass ein hoher Teilton seine steife Lage trifft
+                dispF = f; const float B = g.B[saitenNr] * std::pow(2.f, bund / 6.f); const int nn = std::max(3, std::min(16, int(.16f * fs / f))); const float wn = o * float(nn) * std::sqrt((1 + B * float(nn * nn)) / (1 + B)), a = gA[0], lpn = std::atan2(a * std::sin(wn), 1 - a * std::cos(wn));
+                float lo = -.93f, hi = 0; for (int i = 0; i < 14; ++i) { const float c = .5f * (lo + hi), D = (2 * kPi - 4 * ap(o, c) - lpPh) / o; const float h = wn * D + 4 * ap(wn, c) + lpn - 2 * kPi * float(nn); if (D > 4 && h > 0) hi = c; else lo = c; } dispC = .5f * (lo + hi); }
+            rD[s] = klemm((2 * kPi - 4 * ap(o, dispC) - lpPh) / o, 2.f, float(kRing - 8));
+        }
+        const float per = fs / f; for (int s = 0; s < 2; ++s) { float m = 0; const int P = int(per + .5f); for (int i = 1; i <= P; ++i) m += ring[s][(rpos - i) & (kRing - 1)]; rDc[s] = .3f * m / float(P); }
+        const float fz = expo(w.haerte, 900.f, 20000.f) * (.45f + .75f * vel) * (hammer ? .5f : 1.f); zupfK = 1 - std::exp(-2 * kPi * std::min(fz, .4f * fs) / fs);
+        norm = 1; spann = 0; n = 0;
+    }
+    void schrittGitarre(float kraft, float& L, float& R) {      // L: Kraft am Steg, R: Tonabnehmer
+        const int M = kRing - 1; const float per = fs / f0; float y[2]; ringPh += 1.f / per; if (ringPh >= 1) ringPh -= 1;
+        for (int s = 0; s < 2; ++s) {
+            const float d = rD[s]; const int k = int(d); const float t = d - float(k); const float* q = ring[s];
+            const float a = q[(rpos - k + 1) & M], b0 = q[(rpos - k) & M], c = q[(rpos - k - 1) & M], e = q[(rpos - k - 2) & M];
+            float x = a * (-t * (t - 1) * (t - 2) / 6) + b0 * ((t + 1) * (t - 1) * (t - 2) / 2) + c * (-(t + 1) * t * (t - 2) / 2) + e * ((t + 1) * t * (t - 1) / 6);
+            gLp[s] = (1 - gA[s]) * x + gA[s] * gLp[s]; x = gLp[s]; for (int m = 0; m < 4; ++m) { const float v = dispC * x + rAx[s][m] - dispC * rAy[s][m]; rAx[s][m] = x; rAy[s][m] = v; x = v; }
+            y[s] = (x - rDc[s]) * gG[s];
+        }
+        { const float a = y[0], b0 = y[1]; y[0] = a - .0012f * b0; y[1] = b0 + .0012f * a; }     // Steg verbindet beide Ebenen schwach
+        // Ideal gezupfte Saite: die Kraft am Steg ist eine Pulswelle, Pulsbreite = Anschlaglage. Plektrum oder Finger runden sie ab.
+        const int ende = int(per); float e = 0, ger = 0; if (zupfPos < ende + 2000) { const float be = hammer ? .5f : klemm(.03f + .47f * zupfOrt * 1.02f, .03f, .5f); if (zupfPos < ende) e = float(zupfPos) < be * per ? 1 - be : -be;
+            if (geraeusch > 0 && !hammer) ger = korn(zupfKeim, zupfPos) * std::exp(-float(zupfPos) / (.0022f * fs)) * geraeusch * hitAmp * .30f; ++zupfPos; }
+        zupfLp[0] += zupfK * (e - zupfLp[0]); zupfLp[1] += std::min(1.f, 2.2f * zupfK) * (zupfLp[0] - zupfLp[1]); const float an = zupfLp[1] * hitAmp * (hammer ? .30f : 1.f);
+        ring[0][rpos] = y[0] + an * .92f + kraft * .3f; ring[1][rpos] = y[1] + an * .42f;
+        eAlt += (90.f / fs) * (1.6f * y[0] * y[0] - eAlt);
+        const float tp = tonab * per; const int k = int(tp); const float ft = tp - float(k); auto lies = [&](int s) { return ring[s][(rpos - k) & M] * (1 - ft) + ring[s][(rpos - k - 1) & M] * ft; };
+        const float a = ring[0][rpos] - lies(0), b0 = ring[1][rpos] - lies(1); R = a + .25f * b0; R += .06f * R * R;     // Magnetfeld ist nicht ganz gerade
+        L = y[0] + an * .5f + .30f * y[1] + ger; rpos = (rpos + 1) & M;
+    }
     static float korn(uint32_t keim, int i) { uint32_t x = keim + uint32_t(i) * 2654435769u; x ^= x >> 16; x *= 0x85ebca6bu; x ^= x >> 13; x *= 0xc2b2ae35u; x ^= x >> 16; return float(int32_t(x)) * (1.f / 2147483648.f); }
     void schrittSaite(float kraft, float& L, float& R) {
         float y[2]{}; const int M = kRing - 1, an = zweit > .001f ? 2 : 1; const float per = fs / f0;
@@ -432,6 +483,7 @@ struct Stimme {
             if (engine == Gedaechtnis) schrittKette(kraft, bogenOrt, l, r);
             else if (engine == Gesang) schrittGesang(kraft, einl, l, r);
             else if (engine == Saite) schrittSaite(kraft - stoss, l, r);
+            else if (engine == Klampfe) schrittGitarre(kraft - stoss, l, r);
             else schrittBank(kraft, l, r);
             l = (l + rest) * norm; r = (r + rest) * norm;
             if (!offen) {
@@ -515,7 +567,7 @@ struct Stimme {
         Bild* z_ = bp ? bp->neu() : nullptr; if (!z_) return; Bild& o = *z_;
         o.engine = engine; o.note = float(note); o.takt = takt; o.hub = rissAn ? 1.f : 0.f;
         if (engine == Gedaechtnis) { o.n = kModen; for (int i = 0; i < kModen; ++i) { const float x = float(i) / float(kModen - 1) * float(N); const int k = std::min(N - 1, int(x)); o.q[i] = (u[k] + (x - float(k)) * (u[k + 1] - u[k])) * env; o.x[i] = 0; } }
-        else if (engine == Saite) { o.n = kModen; const float per = fs / f0; for (int i = 0; i < kModen; ++i) { const float d = 1.f + std::fmod(ringPh + 1.f - float(i) / kModen, 1.f) * per; o.q[i] = ring[0][(rpos - int(d)) & (kRing - 1)] * env; o.x[i] = ring[1][(rpos - int(d)) & (kRing - 1)] * env * zweit; } }
+        else if (engine == Saite || engine == Klampfe) { o.n = kModen; const float per = fs / f0; for (int i = 0; i < kModen; ++i) { const float d = 1.f + std::fmod(ringPh + 1.f - float(i) / kModen, 1.f) * per; o.q[i] = ring[0][(rpos - int(d)) & (kRing - 1)] * env; o.x[i] = ring[1][(rpos - int(d)) & (kRing - 1)] * env * zweit; } }
         else if (engine == Gesang) { o.n = mund::nR; o.takt = offenheit; o.hub = wesen; for (int i = 0; i < mund::nR; ++i) o.q[i] = mund::flaeche(vokal, (float(i) + .5f) / float(mund::nR)); o.x[0] = laut; o.x[1] = vokal; o.x[2] = wesen; }
         else { o.n = n; for (int i = 0; i < n; ++i) { const float s = std::sqrt(b.K[i]); o.q[i] = b.q[i] * s * (engine == Objekt ? b.wl[i] : 1.f) * env; o.x[i] = std::sqrt(b.q[i] * b.q[i] * b.K[i] + b.p[i] * b.p[i]) * (engine == Objekt ? .5f * (b.wl[i] + b.wr[i]) : 1.f) * env; } }
         bp->ab();
@@ -549,8 +601,14 @@ struct Synth {
 
     void kurvenNeu() { for (auto& k : kurve) for (int i = 0; i < kKurve; ++i) k[size_t(i)].store(std::sin(2 * kPi * float(i) / kKurve)); }
     Synth() { kurvenNeu(); mund::tabelle(); for (int i = 0; i < kObjekte; ++i) werksobjekt(objekt[i], std::min(i, 4)); for (auto& s : st) { s.mat = &material; s.bp = &bild; } }
-    void bereit(float f) { fs = f; for (auto& s : st) { s.fs = f; s.zustand = Stimme::Aus; } hall.bereit(f); dl.assign(size_t(f * 4.2f) + 8, 0.f); dr = dl; dpos = 0; dzeit = 0; rest = 0; stapelN = 0; planN = 0; sammel = -1; std::memset(halt, 0, sizeof halt); std::memset(klingt, 0, sizeof klingt); std::memset(unten, 0, sizeof unten); std::memset(pedalNote, 0, sizeof pedalNote); }
+    void bereit(float f) { fs = f; for (auto& s : st) { s.fs = f; s.zustand = Stimme::Aus; } hall.bereit(f); korpus.bereit(f); dl.assign(size_t(f * 4.2f) + 8, 0.f); dr = dl; dpos = 0; dzeit = 0; rest = 0; stapelN = 0; planN = 0; sammel = -1; std::memset(halt, 0, sizeof halt); std::memset(klingt, 0, sizeof klingt); std::memset(unten, 0, sizeof unten); std::memset(pedalNote, 0, sizeof pedalNote); }
 
+    // ------------------------------------------------------------ Gitarre
+    GitarrenKoerper korpus; int festeSaite = -1, letzterBund[kSaiten]{}; float hand = 2; std::atomic<int> bundAnzeige[kSaiten]{}; std::atomic<float> saitenLaut[kSaiten]{};
+    int waehleSaite(int nt) { // freie Saite nahe der Hand; tiefe Toene unter E gehen auf die tiefste Saite
+        int best = 0; float bk = 1e9f; for (int s = 0; s < kSaiten; ++s) { const int b = nt - stimmung[s]; if (b < 0 && s > 0) continue; bool frei = true; for (auto& v : st) if (v.aktiv() && v.engine == Klampfe && v.gehalten && v.saitenNr == s && v.note != nt) frei = false; const float k = (b == 0 ? 1.5f : std::abs(float(b) - hand)) + .25f * float(std::abs(b)) + (b > 19 ? 50.f : 0.f) + (frei ? 0.f : 100.f); if (k < bk) { bk = k; best = s; } }
+        const int b = nt - stimmung[best]; if (b > 0) hand += .35f * (klemm(float(b), 1.f, 14.f) - hand); return best;
+    }
     void an(int nt, float v) {
         if (nt < 0 || nt > 127) return; ++zeit; for (int i = 0; i < kLfo; ++i) if (roh.lfo[i].neu) { lfoPhase[i] = 0; wuerfeln(i); }
         unten[nt] = true; pedalNote[nt] = false;
@@ -559,12 +617,16 @@ struct Synth {
         if (stapelN < 128) stapel[stapelN++] = nt;
         const int maxSt = std::max(1, std::min(16, w.stimmen));
         // Gleiche Taste noch am Klingen: denselben Koerper erneut anschlagen
-        for (auto& s : st) if (s.aktiv() && s.zustand != Stimme::Schnell && s.engine == w.engine && (s.note == nt || (maxSt == 1 && w.gleiten > 0 && s.gehalten && w.engine != Gedaechtnis))) { s.starte(nt, v, w, letzterTon, a, bb, zeit, true); letzterTon = float(nt); return; }
+        for (auto& s : st) if (s.aktiv() && s.zustand != Stimme::Schnell && s.engine == w.engine && (s.note == nt || (maxSt == 1 && (w.gleiten > 0 || w.engine == Klampfe) && s.gehalten && w.engine != Gedaechtnis))) { s.starte(nt, v, w, letzterTon, a, bb, zeit, true); letzterTon = float(nt); return; }
+        int saite_ = 0;
+        if (w.engine == Klampfe) { // eine Saite kann nur einen Ton
+            saite_ = festeSaite >= 0 ? festeSaite : waehleSaite(nt); for (auto& s : st) if (s.aktiv() && s.engine == Klampfe && s.saitenNr == saite_) s.abwuergen(); const int b = nt - stimmung[saite_];
+            if (const int d = std::abs(b - letzterBund[saite_]); d > 0 && saite_ < 3 && w.modell != 0 && b > 0 && letzterBund[saite_] > 0 && w.r[Klampfe][5] > 0) korpus.quietsche(.05f * w.r[Klampfe][5] * std::min(1.f, .3f + .1f * float(d)), 1400.f + 220.f * float(b)); letzterBund[saite_] = b; }
         int belegt = 0; for (auto& s : st) if (s.aktiv() && s.zustand != Stimme::Schnell) ++belegt;
         while (belegt >= maxSt) { Stimme* o = nullptr; for (auto& s : st) if (s.aktiv() && s.zustand != Stimme::Schnell && (!o || (!s.gehalten && o->gehalten) || (s.gehalten == o->gehalten && s.alter < o->alter))) o = &s; if (!o) break; o->abwuergen(); --belegt; }
         Stimme* f = nullptr; for (auto& s : st) if (!s.aktiv()) { f = &s; break; }
         if (!f) for (auto& s : st) if (s.zustand == Stimme::Schnell && (!f || s.env < f->env)) f = &s;
-        if (!f) return;
+        if (!f) return; f->saitenNr = saite_; f->modell = std::max(0, std::min(kGitarren - 1, w.modell));
         f->starte(nt, v, w, letzterTon, a, bb, zeit, false); letzterTon = float(nt);
     }
     void ab(int nt) {
@@ -572,7 +634,7 @@ struct Synth {
         for (int i = 0; i < stapelN; ++i) if (stapel[i] == nt) { for (int j = i; j + 1 < stapelN; ++j) stapel[j] = stapel[j + 1]; --stapelN; break; }
         if (pedal) { pedalNote[nt] = true; return; }
         for (auto& s : st) if (s.note == nt && s.gehalten) {
-            if (w.stimmen == 1 && w.gleiten > 0 && stapelN > 0) { s.note = stapel[stapelN - 1]; s.zielTon = float(s.note); letzterTon = s.zielTon; } else s.loslassen();
+            if (w.stimmen == 1 && (w.gleiten > 0 || s.engine == Klampfe) && stapelN > 0) { s.note = stapel[stapelN - 1]; s.zielTon = float(s.note); letzterTon = s.zielTon; } else s.loslassen();
         }
     }
     // ------------------------------------------------------------ Strumming
@@ -581,7 +643,7 @@ struct Synth {
     struct Schlag { int art = 0, note = 0; float vel = 0; int in = 0; }; // art 0 anschlagen, 1 abdaempfen
     float halt[128]{}; bool klingt[128]{}; Schlag plan[48]; int planN = 0, sammel = -1; bool frischerGriff = false, aufwaerts = false; double sechz = 0; int schritt = -9; float liedRest = 0;
     int griffNoten[16]{}, griffN = 0; std::atomic<int> griffAnzeige[kSaiten]{}; std::atomic<uint32_t> griffZaehler{0}; std::atomic<float> saitenBlitz[kSaiten]{};
-    bool strumAn() const { return roh.strum > 0 && roh.engine == Saite; }
+    bool strumAn() const { return roh.strum > 0 && (roh.engine == Saite || roh.engine == Klampfe); }
     int haltN() const { int n = 0; for (float h : halt) n += h > 0; return n; }
     void tasteAn(int nt, float v) { if (nt < 0 || nt > 127) return; if (!strumAn()) { an(nt, v); return; } if (haltN() == 0) frischerGriff = true; halt[nt] = std::max(.01f, v); if (sammel < 0) sammel = int(kSammeln * fs); }
     void tasteAb(int nt) {
@@ -623,8 +685,8 @@ struct Synth {
         }
         if (m && lauf && sammel < 0) { const int s = int(std::floor(sechz - verz)); if (s != schritt && s != schritt - 1) { schritt = s; const char c = m[((s % 16) + 16) % 16]; if (c != '-') { planN = 0; schlage(c, false); } } }
         for (int i = 0; i < planN;) { if ((plan[i].in -= kTakt) >= 0) { ++i; continue; } const Schlag q = plan[i]; bool warten = false;
-            if (q.art == 0) { an(q.note, q.vel); klingt[q.note] = true; for (int s = 0; s < kSaiten; ++s) { const int b = griffAnzeige[s].load(); if (b >= 0 && stimmung[s] + b == q.note) saitenBlitz[s].store(q.vel); } }
-            else { for (int j = 0; j < planN; ++j) warten |= j != i && plan[j].art == 0 && plan[j].note == q.note && plan[j].in < 0; if (!warten) for (auto& s : st) if (s.aktiv() && s.note == q.note && s.engine == Saite) s.matt = true; }
+            if (q.art == 0) { for (int s = 0; s < kSaiten; ++s) { const int b = griffAnzeige[s].load(); if (b >= 0 && stimmung[s] + b == q.note) festeSaite = s; } an(q.note, q.vel); festeSaite = -1; klingt[q.note] = true; for (int s = 0; s < kSaiten; ++s) { const int b = griffAnzeige[s].load(); if (b >= 0 && stimmung[s] + b == q.note) saitenBlitz[s].store(q.vel); } }
+            else { for (int j = 0; j < planN; ++j) warten |= j != i && plan[j].art == 0 && plan[j].note == q.note && plan[j].in < 0; if (!warten) for (auto& s : st) if (s.aktiv() && s.note == q.note) s.matt = true; }
             if (warten) { ++i; continue; } plan[i] = plan[--planN]; }
     }
 
@@ -654,6 +716,7 @@ struct Synth {
         case Zeitkristall: zu(r[2], 0, ve); zu(r[3], .1f, .5f * ve); zu(r[0], .6f, .6f * ve); r[4] = ve > .6f ? 0.f : r[4] * (1 - ve); zu(r[2], .78f, .8f * fr); zu(r[4], .56f, fr); zu(r[5], r[5] < 0 ? -.2917f : .2917f, fr); break;
         case Gedaechtnis: zu(r[0], .95f, ve); zu(r[3], 0, ve); zu(r[4], 0, ve); w.matAnteil = 1 - ve; zu(r[0], .25f, .8f * fr); zu(r[3], .9f, fr); zu(r[4], .65f, fr); break;
         case Objekt: w.objHarm = ve; zu(r[2], 0, ve); zu(r[2], r[2] < 0 ? -.75f : .75f, fr); zu(r[4], .7f, fr); break;
+        case Klampfe: zu(r[0], .15f, .7f * ve); zu(r[4], 0, .7f * ve); zu(r[4], .8f, fr); zu(r[3], 1, fr); break;
         case Saite: zu(r[0], .45f, .8f * ve); zu(r[2], 0, ve); zu(r[5], 0, ve); zu(r[1], .85f, fr); zu(r[0], .95f, .7f * fr); zu(r[5], .8f, fr); break;
         case Gesang: zu(r[1], 0, ve); zu(r[5], 0, ve); zu(r[1], r[1] < 0 ? -.9f : .85f, fr); zu(r[5], .5f, fr); break;
         default: zu(r[3], 1, ve); zu(r[5], 0, ve); zu(r[3], 0, fr); zu(r[0], .85f, .7f * fr); zu(r[1], -.8f, fr); zu(r[4], .5f, fr); break;
@@ -664,7 +727,7 @@ struct Synth {
         const float tempo[3] = {.21f, .34f, 5.2f}; for (int i = 0; i < 3; ++i) { if (vor) schwing[i] += tempo[i] * float(kTakt) / fs; if (schwing[i] >= 1) schwing[i] -= 1; }
         if (const float b = w.bewegung; b > 0) {
             const float s1 = b * std::sin(2 * kPi * schwing[0]), s2 = b * std::sin(2 * kPi * schwing[1]); plus(w.ort, .28f * s1); tonPlus += .14f * b * std::sin(2 * kPi * schwing[2]);
-            switch (w.engine) { case Saite: plus(r[5], .45f * b); plus(w.hell, .2f * s2); break; case Gesang: plus(r[0], .32f * s2); break; case Zeitkristall: plus(r[1], .28f * s2); break; case Gedaechtnis: plus(w.hell, .25f * s2); break; case Objekt: plus(r[2], .16f * s2 * (1 - ve), -1.f); plus(r[0], .4f * s1, -1.f); break; default: plus(r[1], .5f * s2, -1.f); plus(r[2], .35f * b); break; }
+            switch (w.engine) { case Klampfe: break; case Saite: plus(r[5], .45f * b); plus(w.hell, .2f * s2); break; case Gesang: plus(r[0], .32f * s2); break; case Zeitkristall: plus(r[1], .28f * s2); break; case Gedaechtnis: plus(w.hell, .25f * s2); break; case Objekt: plus(r[2], .16f * s2 * (1 - ve), -1.f); plus(r[0], .4f * s1, -1.f); break; default: plus(r[1], .5f * s2, -1.f); plus(r[2], .35f * b); break; }
         }
     }
     void takten(bool vor = true) {        // vor=false: nur Werte uebernehmen, Zeit steht
@@ -687,6 +750,7 @@ struct Synth {
         Stimme* neu = nullptr;
         for (auto& s : st) if (s.aktiv()) { s.regler(w, tonPlus, false); s.verschleiss(w); if (!neu || s.alter > neu->alter) neu = &s; }
         if (neu) neu->bildTakt();
+        if (w.engine == Klampfe) for (int i = 0; i < kSaiten; ++i) { int b = -1; float l = 0; for (auto& s : st) if (s.aktiv() && s.engine == Klampfe && s.saitenNr == i) { l = std::max(l, s.laut); if (s.gehalten) b = s.note - stimmung[i]; } korpus.besetzt[i] = l > 0 && b >= 0; bundAnzeige[i].store(b, std::memory_order_relaxed); saitenLaut[i].store(l, std::memory_order_relaxed); }
         // Heilung: eine Zeile pro Takt
         const float h = roh.r[1][2]; if (h > .001f && !roh.frost) { const float k = std::exp(-h * h * h * 1.5f * float(kTakt * kZeilen) / fs); for (int s = 0; s < kSpalten; ++s) { const float v = material.lies(heilZeile, s); if (v > 0) material.setze(heilZeile, s, v < 1e-4f ? 0.f : v * k); } }
         heilZeile = (heilZeile + 1) % kZeilen;
@@ -698,7 +762,9 @@ struct Synth {
         while (t < anz) {
             if (rest <= 0) { takten(); strumTakt(); rest = kTakt; }
             const int k = std::min(rest, anz - t);
-            for (auto& s : st) if (s.aktiv()) s.rechne(L + t, R + t, ext ? ext + t : nullptr, k, w.r[Objekt][5] * 1.6f);
+            float gs[kTakt]{}, gt[kTakt]{}; bool git = korpus.aktiv;
+            for (auto& s : st) if (s.aktiv()) { const bool g = s.engine == Klampfe; git |= g; s.rechne(g ? gs : L + t, g ? gt : R + t, ext ? ext + t : nullptr, k, w.r[Objekt][5] * 1.6f); }
+            if (git) { const float* q = w.r[Klampfe]; korpus.stelle(std::max(0, std::min(kGitarren - 1, w.modell)), q[2]); korpus.rechne(gs, gt, L + t, R + t, k, q[3], q[4]); }
             for (int i = t; i < t + k; ++i) effekte(L[i], R[i]);
             t += k; rest -= k;
         }

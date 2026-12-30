@@ -1,4 +1,4 @@
-# Recherche: woher die sechs Klangerzeugungen kommen
+# Recherche: woher die sieben Klangerzeugungen kommen
 
 Stand: 29. Dezember 2026
 
@@ -51,6 +51,16 @@ Stand: 29. Dezember 2026
 **Eigene Zutat.** Bei jedem Umlauf kommt `x + r x (1 - x²/A²)` dazu. Zusammen mit der Diffusion ist das die Allen-Cahn-Gleichung aus der Materialphysik: Aus Rauschen bilden sich Inseln, die langsam verschmelzen. Der Klang wächst, statt nur zu sterben. Den Gleichanteil misst das Plugin über genau eine Periode, damit die Stimmung erhalten bleibt.
 
 **Stand der Technik:** Karplus-Strong gibt es in vielen Plugins, Reaktions-Diffusion als Wavetable in UMWELT. Beides in einer Saitenschleife haben wir nicht gefunden.
+
+## 7. Gitarre
+
+**Saiten.** Je Saite ein Wellenleiter mit zwei Schwingungsebenen. Die Steifigkeit der E-Gitarrensaiten folgt den Werten nach Zollner ([Tabelle 1](https://www.ce.cit.tum.de/fileadmin/w00cgn/mmk/Lehre/Musikalische_Akustik/PDF/1048.pdf)), sie wächst mit jedem Bund. Für Stahl- und Nylonsaiten akustischer Gitarren diente [Roberts 2015](https://orca.cardiff.ac.uk/id/eprint/80117/1/2015robertswhphd.pdf) als Größenordnung. Die Kraft am Steg einer ideal gezupften Saite ist eine Pulswelle, deren Breite der Anschlagort bestimmt.
+
+**Korpus.** 48 Resonanzen. Die unteren liegen, wo Messungen sie finden: Luft um 100 Hz, Decke um 180 bis 223 Hz, Dipole zwischen 250 und 450 Hz ([ISMA 2014](http://www.conforg.fr/isma2014/cdrom/data/articles/000007.pdf), [Woodhouse 2012](https://www.lam.jussieu.fr/Publications/Articles/AAA_Woodhouse_2012.pdf)). Die oberen 40 sind nach Dichte und Güte gewählt, nicht an einem bestimmten Instrument gemessen.
+
+**Elektrisch.** Die Lage des Tonabnehmers wirkt als Kammfilter ([Mohamad u. a. 2017](https://webspace.eecs.qmul.ac.uk/s.e.dixon/pub/2017/MohamadHarteDixon-ICASSP2017.pdf)), dazu die Resonanz mit Kabel, zwei verzerrende Stufen mit vierfacher Überabtastung und eine Box.
+
+**Grenzen.** Nachhallzeiten, Tonabnehmer-Resonanzen, Verstärker und Box sind plausibel gewählt, keinem Markengerät nachgemessen. Es fehlen Flageoletts, Slides über einzelne Bünde, Rückkopplung und die Rückwirkung des Korpus auf die einzelne Saite.
 
 ## Stand der Technik bei Plugins
 
